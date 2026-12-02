@@ -1,0 +1,139 @@
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { AppText as Text } from '../components';
+import { scale, moderateScale } from '../styles/scale';
+import { CalendarEvent } from '../types';
+
+interface DayEvent {
+  event: CalendarEvent;
+  color: string;
+  partnerName: string;
+}
+
+interface CalendarDayDetailProps {
+  date: string; // YYYY-MM-DD
+  events: DayEvent[];
+}
+
+function formatDayHeader(dateStr: string): string {
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  const d = new Date(dateStr + 'T12:00:00');
+  return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+}
+
+function formatTime(isoString: string, isAllDay: boolean): string {
+  if (isAllDay) return 'All day';
+  const d = new Date(isoString);
+  const hours = d.getHours();
+  const minutes = d.getMinutes();
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  const h = hours % 12 || 12;
+  const m = minutes.toString().padStart(2, '0');
+  return `${h}:${m} ${ampm}`;
+}
+
+export default function CalendarDayDetail({ date, events }: CalendarDayDetailProps) {
+  const sorted = [...events].sort((a, b) => {
+    if (a.event.is_all_day && !b.event.is_all_day) return -1;
+    if (!a.event.is_all_day && b.event.is_all_day) return 1;
+    return a.event.start.localeCompare(b.event.start);
+  });
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.header}>{formatDayHeader(date)}</Text>
+      {sorted.length === 0 ? (
+        <Text style={styles.empty}>No events</Text>
+      ) : (
+        sorted.map((item) => (
+          <View key={item.event.id + item.partnerName} style={styles.eventRow}>
+            <View style={[styles.colorBar, { backgroundColor: item.color }]} />
+            <View style={styles.eventContent}>
+              <Text style={styles.eventTime}>
+                {formatTime(item.event.start, item.event.is_all_day)}
+                {!item.event.is_all_day && ` - ${formatTime(item.event.end, false)}`}
+              </Text>
+              <Text style={styles.eventTitle}>{item.event.title}</Text>
+              <Text style={styles.partnerName}>{item.partnerName}</Text>
+            </View>
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
+// Helper: collect events for a given date from partner data
+export function getEventsForDate(
+  date: string,
+  partnerEvents: { partner_id: number; partner_name: string; color: string; events: CalendarEvent[] }[],
+  visibleIds: Set<number>,
+): DayEvent[] {
+  const result: DayEvent[] = [];
+  for (const partner of partnerEvents) {
+    if (!visibleIds.has(partner.partner_id)) continue;
+    for (const event of partner.events) {
+      const eventDate = event.start.split('T')[0];
+      if (eventDate === date) {
+        result.push({
+          event,
+          color: partner.color,
+          partnerName: partner.partner_name,
+        });
+      }
+    }
+  }
+  return result;
+}
+
+const styles = StyleSheet.create({
+  container: {
+    paddingHorizontal: scale(16),
+    paddingTop: scale(12),
+  },
+  header: {
+    fontSize: moderateScale(16),
+    color: '#fff',
+    fontWeight: 'bold',
+    marginBottom: scale(12),
+  },
+  empty: {
+    fontSize: moderateScale(13),
+    color: 'rgba(255,255,255,0.4)',
+    textAlign: 'center',
+    paddingVertical: scale(16),
+  },
+  eventRow: {
+    flexDirection: 'row',
+    marginBottom: scale(10),
+    borderRadius: scale(8),
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    overflow: 'hidden',
+  },
+  colorBar: {
+    width: scale(4),
+  },
+  eventContent: {
+    flex: 1,
+    paddingVertical: scale(10),
+    paddingHorizontal: scale(12),
+  },
+  eventTime: {
+    fontSize: moderateScale(11),
+    color: 'rgba(255,255,255,0.6)',
+    marginBottom: scale(2),
+  },
+  eventTitle: {
+    fontSize: moderateScale(14),
+    color: '#fff',
+  },
+  partnerName: {
+    fontSize: moderateScale(10),
+    color: 'rgba(255,255,255,0.4)',
+    marginTop: scale(2),
+  },
+});

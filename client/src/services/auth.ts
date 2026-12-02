@@ -8,7 +8,19 @@ export function configureGoogleSignIn(): void {
   GoogleSignin.configure({
     webClientId: Constants.expoConfig?.extra?.webClientId,
     iosClientId: Constants.expoConfig?.extra?.iosClientId,
+    offlineAccess: true,
   });
+}
+
+export async function requestCalendarAccess(): Promise<string | null> {
+  await GoogleSignin.addScopes({
+    scopes: [
+      'https://www.googleapis.com/auth/calendar.readonly',
+      'https://www.googleapis.com/auth/calendar.events',
+    ],
+  });
+  const userInfo = await GoogleSignin.signInSilently();
+  return userInfo?.data?.serverAuthCode ?? null;
 }
 
 export async function signInWithGoogle(): Promise<{ user: User; isNewUser: boolean }> {

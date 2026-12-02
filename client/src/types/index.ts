@@ -99,6 +99,43 @@ export interface JournalResponse {
   streak_incremented?: boolean;
 }
 
+export interface CalendarInfo {
+  google_calendar_id: string;
+  calendar_summary: string;
+  is_shared: boolean;
+}
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+  is_all_day: boolean;
+  calendar_name: string;
+}
+
+export interface PartnerEvents {
+  partner_id: number;
+  partner_name: string;
+  color: string;
+  events: CalendarEvent[];
+}
+
+export interface EventInvite {
+  id: number;
+  sender: number;
+  sender_name: string;
+  recipient: number;
+  recipient_name: string;
+  partnership: number;
+  title: string;
+  description: string;
+  start_time: string;
+  end_time: string;
+  status: 'pending' | 'accepted' | 'declined';
+  created_at: string;
+}
+
 export interface AuthContextType {
   user: User | null;
   isLoading: boolean;
