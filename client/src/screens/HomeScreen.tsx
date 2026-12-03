@@ -1,15 +1,28 @@
-import React, { useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import { AppText as Text, Card, ActionButton } from '../components';
 import AddPartnerButton from '../components/AddPartnerButton';
+import PartnerToggleChips from '../components/PartnerToggleChips';
+import CalendarWeekView, {
+  buildWeekDays,
+  formatDate,
+  formatWeekLabel,
+  getWeekStart,
+} from '../components/CalendarWeekView';
+import CalendarDayDetail, { getEventsForDate } from '../components/CalendarDayDetail';
 import { scale, moderateScale, verticalScale } from '../styles/scale';
 import { colors } from '../styles/colors';
+import { getCalendarStatus, getSharedEvents } from '../services/calendar';
+import { requestCalendarAccess } from '../services/auth';
+import { connectCalendar } from '../services/calendar';
+import { getPartnerships } from '../services/partnerships';
+import { PartnerEvents } from '../types';
 
 type MainStackParamList = {
   Tabs: undefined;
@@ -22,6 +35,92 @@ export default function HomeScreen() {
   const [copied, setCopied] = useState(false);
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
 
+  // Calendar state
+  const [calendarConnected, setCalendarConnected] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [weekStart, setWeekStart] = useState(() => getWeekStart(new Date()));
+  const [selectedDate, setSelectedDate] = useState<string | null>(formatDate(new Date()));
+  const [partnerEvents, setPartnerEvents] = useState<PartnerEvents[]>([]);
+  const [visibleIds, setVisibleIds] = useState<Set<number>>(new Set());
+  const [loading, setLoading] = useState(true);
+
+  // Check calendar connection status on focus
+  useFocusEffect(
+    useCallback(() => {
+      getCalendarStatus()
+        .then((res) => setCalendarConnected(res.connected))
+        .catch(() => {});
+    }, []),
+  );
+
+  // Fetch events when week changes or calendar connects
+  useEffect(() => {
+    if (!calendarConnected) {
+      setLoading(false);
+      return;
+    }
+
+    const start = formatDate(weekStart);
+    const end = formatDate(new Date(weekStart.getTime() + 6 * 24 * 60 * 60 * 1000));
+
+    setLoading(true);
+    getSharedEvents(start, end)
+      .then((data) => {
+        setPartnerEvents(data);
+        // Initialize all partners as visible
+        if (visibleIds.size === 0 && data.length > 0) {
+          setVisibleIds(new Set(data.map((p) => p.partner_id)));
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [weekStart, calendarConnected]);
+
+  async function handleConnectCalendar() {
+    setConnecting(true);
+    try {
+      const authCode = await requestCalendarAccess();
+      if (authCode) {
+        await connectCalendar(authCode);
+        setCalendarConnected(true);
+      }
+    } catch {
+      // User cancelled or error
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  function handleTogglePartner(id: number) {
+    setVisibleIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function handlePrevWeek() {
+    setWeekStart((prev) => {
+      const d = new Date(prev);
+      d.setDate(d.getDate() - 7);
+      return d;
+    });
+    setSelectedDate(null);
+  }
+
+  function handleNextWeek() {
+    setWeekStart((prev) => {
+      const d = new Date(prev);
+      d.setDate(d.getDate() + 7);
+      return d;
+    });
+    setSelectedDate(null);
+  }
+
   async function handleCopy() {
     if (user?.partner_code) {
       await Clipboard.setStringAsync(user.partner_code);
@@ -30,8 +129,18 @@ export default function HomeScreen() {
     }
   }
 
+  const weekDays = buildWeekDays(weekStart, partnerEvents, visibleIds);
+  const partners = partnerEvents.map((p) => ({
+    id: p.partner_id,
+    name: p.partner_name,
+    color: p.color,
+  }));
+  const dayEvents = selectedDate
+    ? getEventsForDate(selectedDate, partnerEvents, visibleIds)
+    : [];
+
   return (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: scale(20) }}>
+    <View style={{ flex: 1 }}>
       <LinearGradient
         colors={['#0a0a1a', '#1a1030', '#2a1545']}
         style={StyleSheet.absoluteFill}
@@ -43,28 +152,89 @@ export default function HomeScreen() {
         <MaterialCommunityIcons name="cog-outline" size={scale(26)} color={colors.white} />
       </TouchableOpacity>
 
-      <Text style={styles.greeting}>Hey, {user?.first_name}!</Text>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.greeting}>Hey, {user?.first_name}!</Text>
 
-      <Card style={styles.card}>
-        <Text style={styles.label}>Your Partner Code</Text>
-        <View style={styles.codeRow}>
-          <Text style={styles.code}>{user?.partner_code}</Text>
+        {/* Calendar Section */}
+        {!calendarConnected ? (
+          <Card style={styles.connectCard}>
+            <MaterialCommunityIcons
+              name="calendar-month"
+              size={scale(32)}
+              color={colors.soulmateAccent}
+            />
+            <Text style={styles.connectTitle}>Shared Calendar</Text>
+            <Text style={styles.connectDesc}>
+              Connect your Google Calendar to share your schedule with partners
+            </Text>
+            <ActionButton
+              onPress={handleConnectCalendar}
+              text={connecting ? 'Connecting...' : 'Connect Google Calendar'}
+              loading={connecting}
+              variant="google"
+              style={styles.connectButton}
+            />
+          </Card>
+        ) : (
+          <View style={styles.calendarSection}>
+            {partners.length > 0 && (
+              <PartnerToggleChips
+                partners={partners}
+                visibleIds={visibleIds}
+                onToggle={handleTogglePartner}
+              />
+            )}
+
+            <CalendarWeekView
+              days={weekDays}
+              selectedDate={selectedDate}
+              onSelectDay={setSelectedDate}
+              onPrevWeek={handlePrevWeek}
+              onNextWeek={handleNextWeek}
+              weekLabel={formatWeekLabel(weekStart)}
+            />
+
+            {selectedDate && (
+              <CalendarDayDetail date={selectedDate} events={dayEvents} />
+            )}
+          </View>
+        )}
+
+        {/* Compact Partner Code Section */}
+        <View style={styles.bottomSection}>
+          <Card style={styles.compactCard}>
+            <View style={styles.compactRow}>
+              <View style={styles.compactLeft}>
+                <Text style={styles.compactLabel}>Code</Text>
+                <Text style={styles.compactCode}>{user?.partner_code}</Text>
+              </View>
+              <View style={styles.compactActions}>
+                <ActionButton
+                  variant="secondary"
+                  onPress={handleCopy}
+                  text={copied ? 'Copied!' : 'Copy'}
+                  style={styles.compactCopyButton}
+                  textStyle={styles.compactCopyText}
+                />
+              </View>
+            </View>
+          </Card>
+
+          <AddPartnerButton style={styles.addPartnerButton} />
         </View>
-        <Text style={styles.hint}>Share this code to connect with a partner</Text>
-        <ActionButton
-          variant="secondary"
-          onPress={handleCopy}
-          text={copied ? 'Copied!' : 'Copy'}
-          style={styles.copyButton}
-        />
-      </Card>
-
-      <AddPartnerButton style={{ width: '80%' }} />
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  scrollContent: {
+    paddingTop: verticalScale(80),
+    paddingBottom: scale(40),
+  },
   settingsButton: {
     position: 'absolute',
     top: verticalScale(50),
@@ -74,40 +244,78 @@ const styles = StyleSheet.create({
   greeting: {
     fontSize: moderateScale(28),
     fontWeight: 'bold',
-    marginBottom: scale(40),
+    marginBottom: scale(20),
     color: colors.white,
+    paddingHorizontal: scale(20),
   },
-  card: {
-    padding: scale(24),
+  // Connect calendar prompt
+  connectCard: {
     alignItems: 'center',
-    width: '80%',
-    marginBottom: scale(40),
+    padding: scale(24),
+    marginBottom: scale(20),
   },
-  label: {
-    fontSize: moderateScale(14),
-    color: colors.textSecondary,
+  connectTitle: {
+    fontSize: moderateScale(18),
+    fontWeight: 'bold',
+    color: colors.textPrimary,
+    marginTop: scale(8),
     marginBottom: scale(8),
   },
-  codeRow: {
+  connectDesc: {
+    fontSize: moderateScale(13),
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginBottom: scale(16),
+  },
+  connectButton: {
+    paddingHorizontal: scale(20),
+  },
+  // Calendar section
+  calendarSection: {
+    marginBottom: scale(24),
+  },
+  // Compact partner code
+  bottomSection: {
+    paddingHorizontal: scale(4),
+  },
+  compactCard: {
+    padding: scale(12),
+    marginBottom: scale(12),
+  },
+  compactRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: scale(8),
+    justifyContent: 'space-between',
   },
-  code: {
-    fontSize: moderateScale(32),
-    fontWeight: 'bold',
-    letterSpacing: 4,
+  compactLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: scale(8),
   },
-  hint: {
+  compactLabel: {
     fontSize: moderateScale(12),
-    paddingBottom: scale(8),
     color: colors.textMuted,
   },
-  copyButton: {
-    marginLeft: scale(12),
+  compactCode: {
+    fontSize: moderateScale(18),
+    fontWeight: 'bold',
+    letterSpacing: 3,
+  },
+  compactActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: scale(8),
+  },
+  compactCopyButton: {
     paddingHorizontal: scale(12),
     paddingVertical: scale(6),
     borderRadius: scale(6),
     padding: undefined,
+  },
+  compactCopyText: {
+    fontSize: moderateScale(12),
+  },
+  addPartnerButton: {
+    marginHorizontal: scale(16),
   },
 });

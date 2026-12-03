@@ -198,7 +198,6 @@ export default function ConnectScreen() {
             if (digits.length > 4) formatted = digits.slice(0, 2) + '-' + digits.slice(2, 4) + '-' + digits.slice(4, 8);
             setAnniversary(formatted);
           }}
-          keyboardType="number-pad"
           maxLength={10}
           keyboardType="numbers-and-punctuation"
         />
