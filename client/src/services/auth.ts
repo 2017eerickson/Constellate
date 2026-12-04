@@ -13,14 +13,22 @@ export function configureGoogleSignIn(): void {
 }
 
 export async function requestCalendarAccess(): Promise<string | null> {
-  await GoogleSignin.addScopes({
+  // addScopes triggers the Google consent screen for calendar permissions
+  const result = await GoogleSignin.addScopes({
     scopes: [
       'https://www.googleapis.com/auth/calendar.readonly',
       'https://www.googleapis.com/auth/calendar.events',
     ],
   });
-  const userInfo = await GoogleSignin.signInSilently();
-  return userInfo?.data?.serverAuthCode ?? null;
+
+  // addScopes may return a serverAuthCode directly
+  if (result?.data?.serverAuthCode) {
+    return result.data.serverAuthCode;
+  }
+
+  // If not, force a new sign-in to get a fresh serverAuthCode
+  const signInResult = await GoogleSignin.signIn();
+  return signInResult?.data?.serverAuthCode ?? null;
 }
 
 export async function signInWithGoogle(): Promise<{ user: User; isNewUser: boolean }> {

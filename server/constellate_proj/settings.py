@@ -165,7 +165,7 @@ DEFAULT_FROM_EMAIL = 'noreply@constellate.app'
 
 # Google OAuth
 GOOGLE_OAUTH_CLIENT_ID = os.environ.get('GOOGLE_OAUTH_CLIENT_ID')
-GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get('GOOGLE_OAUTH_CLIENT_SECRET')
+GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get('clientSecret')
 
 # Cache — stores Google Calendar event data for 5 min to reduce API calls
 CACHES = {

@@ -16,6 +16,8 @@ import CalendarWeekView, {
   getWeekStart,
 } from '../components/CalendarWeekView';
 import CalendarDayDetail, { getEventsForDate } from '../components/CalendarDayDetail';
+import CalendarSettingsOverlay from '../components/CalendarSettingsOverlay';
+import InviteOverlay from '../components/InviteOverlay';
 import { scale, moderateScale, verticalScale } from '../styles/scale';
 import { colors } from '../styles/colors';
 import { getCalendarStatus, getSharedEvents } from '../services/calendar';
@@ -43,6 +45,8 @@ export default function HomeScreen() {
   const [partnerEvents, setPartnerEvents] = useState<PartnerEvents[]>([]);
   const [visibleIds, setVisibleIds] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [showCalendarSettings, setShowCalendarSettings] = useState(false);
+  const [showInviteOverlay, setShowInviteOverlay] = useState(false);
 
   // Check calendar connection status on focus
   useFocusEffect(
@@ -80,12 +84,16 @@ export default function HomeScreen() {
     setConnecting(true);
     try {
       const authCode = await requestCalendarAccess();
+      console.log('Calendar auth code:', authCode ? 'received' : 'null');
       if (authCode) {
-        await connectCalendar(authCode);
+        const result = await connectCalendar(authCode);
+        console.log('Calendar connect result:', result);
         setCalendarConnected(true);
+      } else {
+        console.log('No auth code returned — calendar connection skipped');
       }
-    } catch {
-      // User cancelled or error
+    } catch (err) {
+      console.log('Calendar connect error:', err);
     } finally {
       setConnecting(false);
     }
@@ -180,6 +188,19 @@ export default function HomeScreen() {
           </Card>
         ) : (
           <View style={styles.calendarSection}>
+            <View style={styles.calendarHeader}>
+              <TouchableOpacity
+                onPress={() => setShowCalendarSettings(true)}
+                style={styles.calendarSettingsBtn}
+              >
+                <MaterialCommunityIcons
+                  name="calendar-cog"
+                  size={scale(20)}
+                  color="rgba(255,255,255,0.5)"
+                />
+              </TouchableOpacity>
+            </View>
+
             {partners.length > 0 && (
               <PartnerToggleChips
                 partners={partners}
@@ -200,6 +221,18 @@ export default function HomeScreen() {
             {selectedDate && (
               <CalendarDayDetail date={selectedDate} events={dayEvents} />
             )}
+
+            <TouchableOpacity
+              style={styles.inviteButton}
+              onPress={() => setShowInviteOverlay(true)}
+            >
+              <MaterialCommunityIcons
+                name="calendar-plus"
+                size={scale(18)}
+                color={colors.white}
+              />
+              <Text style={styles.inviteButtonText}>Invite</Text>
+            </TouchableOpacity>
           </View>
         )}
 
@@ -226,6 +259,21 @@ export default function HomeScreen() {
           <AddPartnerButton style={styles.addPartnerButton} />
         </View>
       </ScrollView>
+
+      <CalendarSettingsOverlay
+        visible={showCalendarSettings}
+        onClose={() => setShowCalendarSettings(false)}
+        onDisconnected={() => {
+          setCalendarConnected(false);
+          setPartnerEvents([]);
+          setVisibleIds(new Set());
+        }}
+      />
+
+      <InviteOverlay
+        visible={showInviteOverlay}
+        onClose={() => setShowInviteOverlay(false)}
+      />
     </View>
   );
 }
@@ -273,6 +321,32 @@ const styles = StyleSheet.create({
   // Calendar section
   calendarSection: {
     marginBottom: scale(24),
+  },
+  calendarHeader: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: scale(16),
+    marginBottom: scale(4),
+  },
+  calendarSettingsBtn: {
+    padding: scale(4),
+  },
+  inviteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: scale(6),
+    marginTop: scale(16),
+    marginHorizontal: scale(20),
+    paddingVertical: scale(10),
+    borderRadius: scale(8),
+    borderWidth: 1,
+    borderColor: colors.soulmateAccent,
+  },
+  inviteButtonText: {
+    color: colors.white,
+    fontSize: moderateScale(14),
+    fontWeight: '600',
   },
   // Compact partner code
   bottomSection: {
