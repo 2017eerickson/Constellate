@@ -84,16 +84,12 @@ export default function HomeScreen() {
     setConnecting(true);
     try {
       const authCode = await requestCalendarAccess();
-      console.log('Calendar auth code:', authCode ? 'received' : 'null');
       if (authCode) {
-        const result = await connectCalendar(authCode);
-        console.log('Calendar connect result:', result);
+        await connectCalendar(authCode);
         setCalendarConnected(true);
-      } else {
-        console.log('No auth code returned — calendar connection skipped');
       }
-    } catch (err) {
-      console.log('Calendar connect error:', err);
+    } catch {
+      // User cancelled or error
     } finally {
       setConnecting(false);
     }
