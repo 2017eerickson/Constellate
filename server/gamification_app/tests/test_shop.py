@@ -116,18 +116,20 @@ class SkinCatalogTests(TestCase):
         self.partnership = create_active_partnership(self.alice, self.bob)
         self.client.force_authenticate(user=self.alice)
         self.url = f'/api/v1/shop/{self.partnership.pk}/catalog/'
+        # Clear seed data so tests control the catalog exactly
+        SkinDefinition.objects.all().delete()
         # Create one skin per slot
         self.base_skin = _make_skin(
-            SkinSlot.BASE_COLOR, 'lava-core', 50,
+            SkinSlot.BASE_COLOR, 'test-base', 50,
         )
         self.surface_skin = _make_skin(
-            SkinSlot.SURFACE_TEXTURE, 'crater-fields', 50,
+            SkinSlot.SURFACE_TEXTURE, 'test-surface', 50,
         )
         self.atmo_skin = _make_skin(
-            SkinSlot.ATMOSPHERE, 'nebula-halo', 75,
+            SkinSlot.ATMOSPHERE, 'test-atmo', 75,
         )
         self.accessory_skin = _make_skin(
-            SkinSlot.CELESTIAL_ACCESSORY, 'double-rings', 75,
+            SkinSlot.CELESTIAL_ACCESSORY, 'test-accessory', 75,
         )
 
     def test_catalog_returns_grouped_by_slot(self):
@@ -534,6 +536,7 @@ class DeactivatedSkinEdgeCaseTests(TestCase):
         self.bob = create_user(email='bob@example.com')
         self.partnership = create_active_partnership(self.alice, self.bob)
         self.client.force_authenticate(user=self.alice)
+        SkinDefinition.objects.all().delete()
         self.skin = _make_skin()
         OwnedSkin.objects.create(
             partnership=self.partnership, skin=self.skin,
