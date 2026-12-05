@@ -31,7 +31,7 @@ import MoodOverlay, { MOOD_COLORS } from '../components/MoodOverlay';
 import AffectionOverlay from '../components/AffectionOverlay';
 import AffectionReceivedPopup from '../components/AffectionReceivedPopup';
 import ActivityPopup from '../components/ActivityPopup';
-import PlanetView from '../components/PlanetView';
+import { PlanetSkiaElements, PlanetSpinOverlay } from '../components/PlanetView';
 import SkinShopOverlay from '../components/SkinShopOverlay';
 import type { Partnership, Affection, AffectionType, SkinLoadout } from '../types';
 
@@ -319,16 +319,25 @@ export default function PlanetScreen() {
           strokeWidth={1.5}
           color="rgba(200, 180, 255, 0.4)"
         />
-      </Canvas>
 
-      {/* Planet (reusable component) */}
-      <View style={styles.planetWrap}>
-        <PlanetView
+        {/* Planet drawn directly in this Canvas — no separate opaque Canvas */}
+        <PlanetSkiaElements
+          cx={PLANET_CX}
+          cy={PLANET_CY}
+          radius={PLANET_RADIUS}
           partnershipId={partnershipId}
           loadout={loadout}
-          radius={PLANET_RADIUS}
         />
-      </View>
+      </Canvas>
+
+      {/* Spinning surface texture (View-based overlay) */}
+      <PlanetSpinOverlay
+        cx={PLANET_CX}
+        cy={PLANET_CY}
+        radius={PLANET_RADIUS}
+        partnershipId={partnershipId}
+        loadout={loadout}
+      />
 
       {/* My star (tappable) */}
       <Pressable
@@ -480,13 +489,6 @@ const styles = StyleSheet.create({
   },
   canvas: {
     flex: 1,
-  },
-  planetWrap: {
-    position: 'absolute',
-    left: PLANET_CX - (PLANET_RADIUS + 40),
-    top: PLANET_CY - (PLANET_RADIUS + 40),
-    width: (PLANET_RADIUS + 40) * 2,
-    height: (PLANET_RADIUS + 40) * 2,
   },
   partnerGlowWrap: {
     position: 'absolute',

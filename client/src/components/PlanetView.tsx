@@ -4,12 +4,10 @@ import {
   Canvas,
   Circle,
   LinearGradient,
-  RadialGradient,
   vec,
   Blur,
   Paint,
   Oval,
-  Rect,
 } from '@shopify/react-native-skia';
 import Animated, {
   useSharedValue,
@@ -96,24 +94,86 @@ function getRings(loadout: SkinLoadout): RingDef[] {
   return DEFAULT_RINGS;
 }
 
-interface PlanetViewProps {
+// --- Skia elements (render inside a parent <Canvas>) ---
+
+interface PlanetSkiaElementsProps {
+  cx: number;
+  cy: number;
+  radius: number;
   partnershipId: number;
   loadout: SkinLoadout;
-  radius: number;
-  bgColor?: string;
 }
 
-export default function PlanetView({ partnershipId, loadout, radius, bgColor = '#0a0a1a' }: PlanetViewProps) {
-  const padding = 40;
-  const size = (radius + padding) * 2;
-  const cx = size / 2;
-  const cy = size / 2;
-  const spinRadius = radius * 0.92;
-
+export function PlanetSkiaElements({ cx, cy, radius, partnershipId, loadout }: PlanetSkiaElementsProps) {
   const planetColors = getColors(partnershipId, loadout);
-  const bands = getBands(loadout);
   const atmosphereLayers = getAtmosphereLayers(loadout, planetColors[1]);
   const rings = getRings(loadout);
+
+  return (
+    <>
+      {atmosphereLayers.map((layer, i) => (
+        <Circle
+          key={`atmo-${i}`}
+          cx={cx}
+          cy={cy}
+          r={radius + layer.radius_offset}
+          opacity={layer.opacity}
+        >
+          <Paint color={layer.color}>
+            <Blur blur={layer.blur} />
+          </Paint>
+        </Circle>
+      ))}
+
+      {rings.map((ring, i) => (
+        <Oval
+          key={`ring-back-${i}`}
+          x={cx - radius * (ring.w_scale / 2)}
+          y={cy + radius * ring.y_offset - radius * (ring.h_scale / 2)}
+          width={radius * ring.w_scale}
+          height={radius * ring.h_scale}
+          opacity={ring.opacity}
+          color={ring.color}
+        />
+      ))}
+
+      <Circle cx={cx} cy={cy} r={radius}>
+        <LinearGradient
+          start={vec(cx - radius, cy - radius)}
+          end={vec(cx + radius, cy + radius)}
+          colors={planetColors}
+        />
+      </Circle>
+
+      {rings.map((ring, i) => (
+        <Oval
+          key={`ring-front-${i}`}
+          x={cx - radius * (ring.w_scale / 2)}
+          y={cy + radius * ring.y_offset - radius * (ring.h_scale / 2)}
+          width={radius * ring.w_scale}
+          height={radius * ring.h_scale}
+          opacity={ring.opacity * 0.3}
+          color={ring.color}
+        />
+      ))}
+    </>
+  );
+}
+
+// --- Spinning surface texture overlay (View-based) ---
+
+interface PlanetSpinOverlayProps {
+  cx: number;
+  cy: number;
+  radius: number;
+  partnershipId: number;
+  loadout: SkinLoadout;
+}
+
+export function PlanetSpinOverlay({ cx, cy, radius, partnershipId, loadout }: PlanetSpinOverlayProps) {
+  const spinRadius = radius * 0.92;
+  const planetColors = getColors(partnershipId, loadout);
+  const bands = getBands(loadout);
 
   const rotation = useSharedValue(0);
   useEffect(() => {
@@ -129,114 +189,97 @@ export default function PlanetView({ partnershipId, loadout, radius, bgColor = '
   }));
 
   return (
-    <View style={{ width: size, height: size }}>
-      <Canvas style={{ width: size, height: size }}>
-        {/* Atmospheric glow */}
-        {atmosphereLayers.map((layer, i) => (
-          <Circle
-            key={`atmo-${i}`}
-            cx={cx}
-            cy={cy}
-            r={radius + layer.radius_offset}
-            opacity={layer.opacity}
-          >
-            <Paint color={layer.color}>
-              <Blur blur={layer.blur} />
-            </Paint>
-          </Circle>
-        ))}
-
-        {/* Rings — back half */}
-        {rings.map((ring, i) => (
-          <Oval
-            key={`ring-back-${i}`}
-            x={cx - radius * (ring.w_scale / 2)}
-            y={cy + radius * ring.y_offset - radius * (ring.h_scale / 2)}
-            width={radius * ring.w_scale}
-            height={radius * ring.h_scale}
-            opacity={ring.opacity}
-            color={ring.color}
-          />
-        ))}
-
-        {/* Planet body */}
-        <Circle cx={cx} cy={cy} r={radius}>
-          <LinearGradient
-            start={vec(cx - radius, cy - radius)}
-            end={vec(cx + radius, cy + radius)}
-            colors={planetColors}
-          />
-        </Circle>
-
-        {/* Rings — front half (overlay) */}
-        {rings.map((ring, i) => (
-          <Oval
-            key={`ring-front-${i}`}
-            x={cx - radius * (ring.w_scale / 2)}
-            y={cy + radius * ring.y_offset - radius * (ring.h_scale / 2)}
-            width={radius * ring.w_scale}
-            height={radius * ring.h_scale}
-            opacity={ring.opacity * 0.3}
-            color={ring.color}
-          />
-        ))}
-
-        {/* Vignette — fades edges into background */}
-        <Rect x={0} y={0} width={size} height={size}>
-          <RadialGradient
-            c={vec(cx, cy)}
-            r={size / 2}
-            colors={['transparent', 'transparent', bgColor]}
-            positions={[0, 0.65, 1]}
-          />
-        </Rect>
-      </Canvas>
-
-      {/* Spinning surface texture */}
-      <View
+    <View
+      style={[
+        styles.spinMask,
+        {
+          width: spinRadius * 2,
+          height: spinRadius * 2,
+          left: cx - spinRadius,
+          top: cy - spinRadius,
+          borderRadius: spinRadius,
+        },
+      ]}
+    >
+      <Animated.View
         style={[
-          styles.spinMask,
-          {
-            width: spinRadius * 2,
-            height: spinRadius * 2,
-            left: cx - spinRadius,
-            top: cy - spinRadius,
-            borderRadius: spinRadius,
-          },
+          { width: spinRadius * 4, height: spinRadius * 2 },
+          spinStyle,
         ]}
       >
-        <Animated.View
-          style={[
-            { width: spinRadius * 4, height: spinRadius * 2 },
-            spinStyle,
-          ]}
-        >
-          <Canvas style={{ width: spinRadius * 4, height: spinRadius * 2 }}>
-            {bands.map((band, i) => (
-              <React.Fragment key={`band-${i}`}>
-                {/* Tile 1 */}
-                <Oval
-                  x={spinRadius * band.x_pct}
-                  y={spinRadius * band.y_pct}
-                  width={spinRadius * band.w_pct}
-                  height={spinRadius * band.h_pct}
-                  opacity={band.opacity}
-                  color={planetColors[band.color_index] ?? planetColors[0]}
-                />
-                {/* Tile 2 (seamless loop) */}
-                <Oval
-                  x={spinRadius * 2 + spinRadius * band.x_pct}
-                  y={spinRadius * band.y_pct}
-                  width={spinRadius * band.w_pct}
-                  height={spinRadius * band.h_pct}
-                  opacity={band.opacity}
-                  color={planetColors[band.color_index] ?? planetColors[0]}
-                />
-              </React.Fragment>
-            ))}
-          </Canvas>
-        </Animated.View>
-      </View>
+        <Canvas style={{ width: spinRadius * 4, height: spinRadius * 2 }}>
+          {bands.map((band, i) => (
+            <React.Fragment key={`band-${i}`}>
+              <Oval
+                x={spinRadius * band.x_pct}
+                y={spinRadius * band.y_pct}
+                width={spinRadius * band.w_pct}
+                height={spinRadius * band.h_pct}
+                opacity={band.opacity}
+                color={planetColors[band.color_index] ?? planetColors[0]}
+              />
+              <Oval
+                x={spinRadius * 2 + spinRadius * band.x_pct}
+                y={spinRadius * band.y_pct}
+                width={spinRadius * band.w_pct}
+                height={spinRadius * band.h_pct}
+                opacity={band.opacity}
+                color={planetColors[band.color_index] ?? planetColors[0]}
+              />
+            </React.Fragment>
+          ))}
+        </Canvas>
+      </Animated.View>
+    </View>
+  );
+}
+
+// --- Full component with its own Canvas (for SkinShopOverlay) ---
+
+interface PlanetViewProps {
+  partnershipId: number;
+  loadout: SkinLoadout;
+  radius: number;
+}
+
+export default function PlanetView({ partnershipId, loadout, radius }: PlanetViewProps) {
+  const rings = getRings(loadout);
+  const planetColors = getColors(partnershipId, loadout);
+  const atmosphereLayers = getAtmosphereLayers(loadout, planetColors[1]);
+
+  const maxRingExtent = rings.reduce(
+    (max, r) => Math.max(max, r.w_scale / 2, Math.abs(r.y_offset) + r.h_scale / 2),
+    0,
+  );
+  const maxAtmoOffset = atmosphereLayers.reduce(
+    (max, l) => Math.max(max, l.radius_offset + l.blur),
+    0,
+  );
+  const padding = Math.ceil(
+    Math.max(radius * (maxRingExtent - 1), maxAtmoOffset, radius * 0.65),
+  );
+  const size = (radius + padding) * 2;
+  const cx = size / 2;
+  const cy = size / 2;
+
+  return (
+    <View style={{ width: size, height: size }}>
+      <Canvas style={{ width: size, height: size }}>
+        <PlanetSkiaElements
+          cx={cx}
+          cy={cy}
+          radius={radius}
+          partnershipId={partnershipId}
+          loadout={loadout}
+        />
+      </Canvas>
+      <PlanetSpinOverlay
+        cx={cx}
+        cy={cy}
+        radius={radius}
+        partnershipId={partnershipId}
+        loadout={loadout}
+      />
     </View>
   );
 }

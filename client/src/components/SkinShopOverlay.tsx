@@ -17,8 +17,8 @@ import { colors } from '../styles/colors';
 import { moderateScale } from '../styles/scale';
 import type { SkinCatalog, SkinDefinition, SkinLoadout, SkinSlot } from '../types';
 
-const { width: SCREEN_W } = Dimensions.get('window');
-const PREVIEW_RADIUS = SCREEN_W * 0.16;
+const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
+const PREVIEW_RADIUS = SCREEN_W * 0.28;
 
 const SLOT_TABS: { key: SkinSlot; label: string }[] = [
   { key: 'base_color', label: 'Color' },
@@ -116,6 +116,10 @@ export default function SkinShopOverlay({
             purchaseSkin(partnershipId, previewSkin.id)
               .then((res) => {
                 onStardustChange(res.stardust_balance);
+                return equipSkin(partnershipId, res.owned_skin.id);
+              })
+              .then((newLoadout) => {
+                onLoadoutChange(newLoadout);
                 setPreviewSkin(null);
                 refreshCatalog();
               })
@@ -161,7 +165,7 @@ export default function SkinShopOverlay({
         </View>
 
         {/* Live planet preview */}
-        <View style={styles.previewArea}>
+        <View style={styles.previewArea} pointerEvents="none">
           <PlanetView
             partnershipId={partnershipId}
             loadout={previewLoadout}
@@ -323,6 +327,8 @@ const styles = StyleSheet.create({
   },
   previewArea: {
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: SCREEN_H * 0.4,
     paddingVertical: moderateScale(8),
   },
   tabRow: {
