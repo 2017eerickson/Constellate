@@ -363,20 +363,22 @@ class RespondInviteView(APIView):
 
         # On accept, create a Google Calendar event if the recipient has a connected calendar
         if new_status == InviteStatus.ACCEPTED:
-            try:
-                create_event_with_attendee(
-                    user=request.user,
-                    event_data={
-                        'title': invite.title,
-                        'description': invite.description,
-                        'start_time': invite.start_time.isoformat(),
-                        'end_time': invite.end_time.isoformat(),
-                    },
-                    attendee_email=invite.sender.email,
-                )
-            except CalendarConnectionError:
-                # Recipient doesn't have calendar connected — that's fine,
-                # the invite is still marked accepted
-                pass
+            has_calendar = GoogleCalendarConnection.objects.filter(
+                user=request.user, is_connected=True,
+            ).exists()
+            if has_calendar:
+                try:
+                    create_event_with_attendee(
+                        user=request.user,
+                        event_data={
+                            'title': invite.title,
+                            'description': invite.description,
+                            'start_time': invite.start_time.isoformat(),
+                            'end_time': invite.end_time.isoformat(),
+                        },
+                        attendee_email=invite.sender.email,
+                    )
+                except CalendarConnectionError:
+                    pass
 
         return Response(EventInviteSerializer(invite).data)
