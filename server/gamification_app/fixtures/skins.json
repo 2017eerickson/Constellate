@@ -78,9 +78,9 @@
     "sort_order": 2,
     "visual_config": {
       "bands": [
-        {"x_pct": 0.1, "y_pct": 0.3, "w_pct": 1.8, "h_pct": 0.1, "opacity": 0.3, "color_index": 1},
-        {"x_pct": 0.3, "y_pct": 0.55, "w_pct": 1.5, "h_pct": 0.08, "opacity": 0.25, "color_index": 1},
-        {"x_pct": 0.05, "y_pct": 0.75, "w_pct": 1.6, "h_pct": 0.12, "opacity": 0.2, "color_index": 1}
+        {"x_pct": 0.1, "y_pct": 0.3, "w_pct": 1.8, "h_pct": 0.1, "opacity": 0.55, "color_index": 2},
+        {"x_pct": 0.3, "y_pct": 0.55, "w_pct": 1.5, "h_pct": 0.08, "opacity": 0.45, "color_index": 2},
+        {"x_pct": 0.05, "y_pct": 0.75, "w_pct": 1.6, "h_pct": 0.12, "opacity": 0.4, "color_index": 2}
       ]
     }
   },

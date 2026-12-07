@@ -104,10 +104,29 @@ interface PlanetSkiaElementsProps {
   loadout: SkinLoadout;
 }
 
+function getAccessoryType(loadout: SkinLoadout): string | null {
+  return loadout.celestial_accessory?.visual_config?.type ?? null;
+}
+
+function generateAsteroidPositions(count: number, orbitScale: number, seed: number) {
+  const positions: { angle: number; dist: number; size: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    const base = (i / count) * Math.PI * 2;
+    const jitter = (Math.sin(seed + i * 137.5) * 0.3);
+    positions.push({
+      angle: base + jitter,
+      dist: orbitScale + Math.cos(seed + i * 97.3) * 0.15,
+      size: 2 + Math.abs(Math.sin(seed + i * 53.7)) * 3,
+    });
+  }
+  return positions;
+}
+
 export function PlanetSkiaElements({ cx, cy, radius, partnershipId, loadout }: PlanetSkiaElementsProps) {
   const planetColors = getColors(partnershipId, loadout);
   const atmosphereLayers = getAtmosphereLayers(loadout, planetColors[1]);
   const rings = getRings(loadout);
+  const accessoryType = getAccessoryType(loadout);
 
   return (
     <>
@@ -125,7 +144,7 @@ export function PlanetSkiaElements({ cx, cy, radius, partnershipId, loadout }: P
         </Circle>
       ))}
 
-      {rings.map((ring, i) => (
+      {(accessoryType === null || accessoryType === 'double_rings') && rings.map((ring, i) => (
         <Oval
           key={`ring-back-${i}`}
           x={cx - radius * (ring.w_scale / 2)}
@@ -145,7 +164,7 @@ export function PlanetSkiaElements({ cx, cy, radius, partnershipId, loadout }: P
         />
       </Circle>
 
-      {rings.map((ring, i) => (
+      {(accessoryType === null || accessoryType === 'double_rings') && rings.map((ring, i) => (
         <Oval
           key={`ring-front-${i}`}
           x={cx - radius * (ring.w_scale / 2)}
@@ -156,6 +175,74 @@ export function PlanetSkiaElements({ cx, cy, radius, partnershipId, loadout }: P
           color={ring.color}
         />
       ))}
+    </>
+  );
+}
+
+// --- Accessory elements (rendered on a separate layer above spin overlay) ---
+
+export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout }: PlanetSkiaElementsProps) {
+  const accessoryType = getAccessoryType(loadout);
+  const rings = getRings(loadout);
+
+  const asteroids = accessoryType === 'asteroid_belt'
+    ? generateAsteroidPositions(24, 1.35, partnershipId)
+    : [];
+
+  return (
+    <>
+      {/* Double rings */}
+      {accessoryType === 'double_rings' && rings.map((ring, i) => (
+        <Oval
+          key={`ring-acc-${i}`}
+          x={cx - radius * (ring.w_scale / 2)}
+          y={cy + radius * ring.y_offset - radius * (ring.h_scale / 2)}
+          width={radius * ring.w_scale}
+          height={radius * ring.h_scale}
+          opacity={ring.opacity}
+          color={ring.color}
+        />
+      ))}
+
+      {accessoryType === 'asteroid_belt' && asteroids.map((a, i) => (
+        <Circle
+          key={`ast-${i}`}
+          cx={cx + Math.cos(a.angle) * radius * 1.35}
+          cy={cy + Math.sin(a.angle) * radius * 1.35 * 0.3}
+          r={radius * (0.03 + Math.abs(Math.sin(i * 53.7)) * 0.04)}
+          color={'#ffffff'}
+        />
+      ))}
+
+      {accessoryType === 'orbiting_moon' && (
+        <Circle
+          cx={cx + radius * 1.2}
+          cy={cy - radius * 0.4}
+          r={radius * 0.22}
+          color={'#ffffff'}
+        />
+      )}
+
+      {accessoryType === 'comet_trail' && (
+        <>
+          {[...Array(8)].map((_, i) => (
+            <Circle
+              key={`trail-${i}`}
+              cx={cx + radius * 1.1 - i * radius * 0.12}
+              cy={cy - radius * 0.45 + i * radius * 0.08}
+              r={radius * 0.08 * (1 - i * 0.1)}
+              color={'#ffffff'}
+              opacity={0.9 - i * 0.1}
+            />
+          ))}
+          <Circle
+            cx={cx + radius * 1.1}
+            cy={cy - radius * 0.45}
+            r={radius * 0.12}
+            color={'#ffffff'}
+          />
+        </>
+      )}
     </>
   );
 }
@@ -262,6 +349,8 @@ export default function PlanetView({ partnershipId, loadout, radius }: PlanetVie
   const cx = size / 2;
   const cy = size / 2;
 
+  const hasAccessory = !!loadout.celestial_accessory;
+
   return (
     <View style={{ width: size, height: size }}>
       <Canvas style={{ width: size, height: size }}>
@@ -280,6 +369,18 @@ export default function PlanetView({ partnershipId, loadout, radius }: PlanetVie
         partnershipId={partnershipId}
         loadout={loadout}
       />
+      {/* Accessory layer on top of spin overlay */}
+      {hasAccessory && (
+        <Canvas style={{ position: 'absolute', width: size, height: size }}>
+          <PlanetAccessoryElements
+            cx={cx}
+            cy={cy}
+            radius={radius}
+            partnershipId={partnershipId}
+            loadout={loadout}
+          />
+        </Canvas>
+      )}
     </View>
   );
 }

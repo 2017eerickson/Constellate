@@ -31,7 +31,7 @@ import MoodOverlay, { MOOD_COLORS } from '../components/MoodOverlay';
 import AffectionOverlay from '../components/AffectionOverlay';
 import AffectionReceivedPopup from '../components/AffectionReceivedPopup';
 import ActivityPopup from '../components/ActivityPopup';
-import { PlanetSkiaElements, PlanetSpinOverlay } from '../components/PlanetView';
+import { PlanetSkiaElements, PlanetSpinOverlay, PlanetAccessoryElements } from '../components/PlanetView';
 import SkinShopOverlay from '../components/SkinShopOverlay';
 import type { Partnership, Affection, AffectionType, SkinLoadout } from '../types';
 
@@ -338,6 +338,19 @@ export default function PlanetScreen() {
         partnershipId={partnershipId}
         loadout={loadout}
       />
+
+      {/* Accessories on top of spin overlay */}
+      {loadout.celestial_accessory && (
+        <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+          <PlanetAccessoryElements
+            cx={PLANET_CX}
+            cy={PLANET_CY}
+            radius={PLANET_RADIUS}
+            partnershipId={partnershipId}
+            loadout={loadout}
+          />
+        </Canvas>
+      )}
 
       {/* My star (tappable) */}
       <Pressable

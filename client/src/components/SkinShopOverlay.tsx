@@ -276,7 +276,7 @@ function SkinCard({ skin, isPreview, onPress, onLongPress }: SkinCardProps) {
         )}
       </View>
 
-      <Text style={styles.cardName} numberOfLines={1}>{skin.name}</Text>
+      <Text style={styles.cardName} numberOfLines={2}>{skin.name}</Text>
 
       {skin.is_equipped ? (
         <Text style={styles.cardBadgeEquipped}>Equipped</Text>
@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
     paddingBottom: moderateScale(100),
   },
   card: {
-    width: (SCREEN_W - moderateScale(52)) / 3,
+    width: (SCREEN_W - moderateScale(16) * 2 - moderateScale(10)) / 2,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderRadius: moderateScale(12),
     padding: moderateScale(10),

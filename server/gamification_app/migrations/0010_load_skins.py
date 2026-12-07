@@ -13,9 +13,10 @@ def load_skins(apps, schema_editor):
     )
     with open(fixture_path) as f:
         skins = json.load(f)
-    SkinDefinition.objects.bulk_create([
-        SkinDefinition(**skin) for skin in skins
-    ])
+    for skin in skins:
+        slug = skin.pop('slug')
+        SkinDefinition.objects.update_or_create(slug=slug, defaults=skin)
+        skin['slug'] = slug  # restore for idempotency
 
 
 def remove_skins(apps, schema_editor):
