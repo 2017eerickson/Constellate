@@ -9,14 +9,11 @@ import {
   Rect,
   vec,
   Blur,
-  Paint,
-  Oval,
 } from '@shopify/react-native-skia';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import Animated, {
+import {
   useSharedValue,
   useDerivedValue,
-  useAnimatedStyle,
   withRepeat,
   withTiming,
   Easing,
@@ -26,6 +23,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { getPartnerships } from '../services/partnerships';
 import { getMoods, setMood, sendAffection, getAffectionCooldown, getAffections, readAffection, markMoodRead, getUnreadCounts } from '../services/activities';
+import { getLoadout } from '../services/shop';
 import { useAuth } from '../context/AuthContext';
 import { colors } from '../styles/colors';
 import { moderateScale } from '../styles/scale';
@@ -33,7 +31,9 @@ import MoodOverlay, { MOOD_COLORS } from '../components/MoodOverlay';
 import AffectionOverlay from '../components/AffectionOverlay';
 import AffectionReceivedPopup from '../components/AffectionReceivedPopup';
 import ActivityPopup from '../components/ActivityPopup';
-import type { Partnership, Affection, AffectionType } from '../types';
+import { PlanetSkiaElements, PlanetSpinOverlay, PlanetAccessoryElements } from '../components/PlanetView';
+import SkinShopOverlay from '../components/SkinShopOverlay';
+import type { Partnership, Affection, AffectionType, SkinLoadout } from '../types';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const PLANET_RADIUS = SCREEN_W * 0.22;
@@ -41,7 +41,6 @@ const PLANET_CX = SCREEN_W / 2;
 const PLANET_CY = SCREEN_H * 0.52;
 const ORBIT_RADIUS = PLANET_RADIUS + moderateScale(40);
 const ORBIT_DOT_SIZE = moderateScale(20);
-const SPIN_RADIUS = PLANET_RADIUS * 0.92;
 
 // 45° orbit line endpoints
 const COS45 = Math.cos(Math.PI / 4);
@@ -56,18 +55,12 @@ type MainStackParamList = {
   Journal: { partnershipId: number; partnerName: string; currentStreakCount: number; currentStardust: number };
 };
 
-const PLANET_COLORS: string[][] = [
-  ['#7c4dff', '#b388ff', '#4a148c'],  // purple (soulmate)
-  ['#ff6b6b', '#ffa07a', '#8b0000'],  // warm red
-  ['#4fc3f7', '#81d4fa', '#01579b'],  // blue
-  ['#81c784', '#a5d6a7', '#1b5e20'],  // green
-  ['#ffb74d', '#ffcc80', '#e65100'],  // orange
-  ['#f06292', '#f48fb1', '#880e4f'],  // pink
-];
-
-function getPlanetColors(partnershipId: number): string[] {
-  return PLANET_COLORS[partnershipId % PLANET_COLORS.length];
-}
+const EMPTY_LOADOUT: SkinLoadout = {
+  base_color: null,
+  surface_texture: null,
+  atmosphere: null,
+  celestial_accessory: null,
+};
 
 export default function PlanetScreen() {
   const route = useRoute<RouteProp<MainStackParamList, 'Planet'>>();
@@ -90,6 +83,8 @@ export default function PlanetScreen() {
   const [stardustPopupVisible, setStardustPopupVisible] = useState(false);
   const stardustEarnedRef = useRef<number>(0);
   const pendingStreakRef = useRef<boolean>(false);
+  const [loadout, setLoadout] = useState<SkinLoadout>(EMPTY_LOADOUT);
+  const [shopVisible, setShopVisible] = useState(false);
 
   // Pulse animation for unseen mood glow
   const partnerPulse = useSharedValue(0);
@@ -122,20 +117,6 @@ export default function PlanetScreen() {
     };
   }, []);
 
-  const rotation = useSharedValue(0);
-
-  useEffect(() => {
-    rotation.value = withRepeat(
-      withTiming(360, { duration: 20000, easing: Easing.linear }),
-      -1,
-      false,
-    );
-  }, [rotation]);
-
-  const spinStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: -(rotation.value / 360) * SPIN_RADIUS * 2 }],
-  }));
-
   useEffect(() => {
     getPartnerships()
       .then((ps) => {
@@ -162,6 +143,10 @@ export default function PlanetScreen() {
         const c = counts[String(partnershipId)];
         if (c && c.moods > 0) setMoodUnseen(true);
       })
+      .catch(() => {});
+
+    getLoadout(partnershipId)
+      .then(setLoadout)
       .catch(() => {});
   }, [partnershipId, user]);
 
@@ -244,7 +229,14 @@ export default function PlanetScreen() {
     setUnreadAffections((prev) => prev.slice(1));
   }, [unreadAffections, partnershipId]);
 
-  const planetColors = getPlanetColors(partnershipId);
+  const handleLoadoutChange = useCallback((newLoadout: SkinLoadout) => {
+    setLoadout(newLoadout);
+  }, []);
+
+  const handleStardustChange = useCallback((newBalance: number) => {
+    setPartnership((prev) => prev ? { ...prev, stardust: newBalance } : prev);
+  }, []);
+
   const isSoulmate = partnership?.relation === 'soulmate';
 
   const [partnerA, partnerB] = (() => {
@@ -293,18 +285,25 @@ export default function PlanetScreen() {
           <Text style={styles.daysText}>{daysInOrbit} days in orbit</Text>
         </View>
 
-        <Pressable
-          testID="journal-button"
-          style={styles.journalButton}
-          onPress={() => navigation.navigate('Journal', { partnershipId, partnerName: isSoulmate ? 'You' : partnerB, currentStreakCount: partnership?.streak?.current_count ?? 0, currentStardust: partnership?.stardust ?? 0 })}
-        >
-          <MaterialCommunityIcons name="book-open-variant" size={moderateScale(22)} color={colors.starGlow} />
-        </Pressable>
+        <View style={styles.headerRight}>
+          <Pressable
+            style={styles.headerButton}
+            onPress={() => setShopVisible(true)}
+          >
+            <MaterialCommunityIcons name="palette" size={moderateScale(22)} color={colors.starGlow} />
+          </Pressable>
+          <Pressable
+            testID="journal-button"
+            style={styles.headerButton}
+            onPress={() => navigation.navigate('Journal', { partnershipId, partnerName: isSoulmate ? 'You' : partnerB, currentStreakCount: partnership?.streak?.current_count ?? 0, currentStardust: partnership?.stardust ?? 0 })}
+          >
+            <MaterialCommunityIcons name="book-open-variant" size={moderateScale(22)} color={colors.starGlow} />
+          </Pressable>
+        </View>
       </View>
 
-      {/* Planet Canvas */}
+      {/* Background Canvas (gradient + orbit line) */}
       <Canvas style={styles.canvas}>
-        {/* Background */}
         <Rect x={0} y={0} width={SCREEN_W} height={SCREEN_H}>
           <LinearGradient
             start={vec(SCREEN_W / 2, 0)}
@@ -312,18 +311,6 @@ export default function PlanetScreen() {
             colors={[colors.skyPurple, colors.skyDark]}
           />
         </Rect>
-
-        {/* Atmospheric glow */}
-        <Circle cx={PLANET_CX} cy={PLANET_CY} r={PLANET_RADIUS + 30} opacity={0.15}>
-          <Paint color={planetColors[1]}>
-            <Blur blur={25} />
-          </Paint>
-        </Circle>
-        <Circle cx={PLANET_CX} cy={PLANET_CY} r={PLANET_RADIUS + 15} opacity={0.2}>
-          <Paint color={planetColors[1]}>
-            <Blur blur={12} />
-          </Paint>
-        </Circle>
 
         {/* Orbit line connecting the two dots */}
         <Line
@@ -333,111 +320,37 @@ export default function PlanetScreen() {
           color="rgba(200, 180, 255, 0.4)"
         />
 
-        {/* Saturn rings — back half (planet will cover the center) */}
-        <Oval
-          x={PLANET_CX - PLANET_RADIUS * 1.55}
-          y={PLANET_CY - PLANET_RADIUS * 0.15}
-          width={PLANET_RADIUS * 3.1}
-          height={PLANET_RADIUS * 0.3}
-          opacity={0.5}
-          color="rgba(255, 255, 255, 0.6)"
+        {/* Planet drawn directly in this Canvas — no separate opaque Canvas */}
+        <PlanetSkiaElements
+          cx={PLANET_CX}
+          cy={PLANET_CY}
+          radius={PLANET_RADIUS}
+          partnershipId={partnershipId}
+          loadout={loadout}
         />
-        <Oval
-          x={PLANET_CX - PLANET_RADIUS * 1.45}
-          y={PLANET_CY + PLANET_RADIUS * 0.05}
-          width={PLANET_RADIUS * 2.9}
-          height={PLANET_RADIUS * 0.22}
-          opacity={0.4}
-          color="rgba(255, 255, 255, 0.5)"
-        />
-
-        {/* Planet body */}
-        <Circle cx={PLANET_CX} cy={PLANET_CY} r={PLANET_RADIUS}>
-          <LinearGradient
-            start={vec(PLANET_CX - PLANET_RADIUS, PLANET_CY - PLANET_RADIUS)}
-            end={vec(PLANET_CX + PLANET_RADIUS, PLANET_CY + PLANET_RADIUS)}
-            colors={planetColors}
-          />
-        </Circle>
-
-        {/* Saturn rings — front half (crossing over the planet) */}
-        <Oval
-          x={PLANET_CX - PLANET_RADIUS * 1.55}
-          y={PLANET_CY - PLANET_RADIUS * 0.15}
-          width={PLANET_RADIUS * 3.1}
-          height={PLANET_RADIUS * 0.3}
-          opacity={0.15}
-          color="rgba(255, 255, 255, 0.4)"
-        />
-        <Oval
-          x={PLANET_CX - PLANET_RADIUS * 1.45}
-          y={PLANET_CY + PLANET_RADIUS * 0.05}
-          width={PLANET_RADIUS * 2.9}
-          height={PLANET_RADIUS * 0.22}
-          opacity={0.12}
-          color="rgba(255, 255, 255, 0.3)"
-        />
-
-
       </Canvas>
 
-      {/* Circular mask for spinning surface */}
-      <View style={styles.spinMask}>
-        <Animated.View style={[styles.spinScroll, spinStyle]}>
-          <Canvas style={styles.spinCanvas}>
-            {/* Tile 1 */}
-            <Oval
-              x={SPIN_RADIUS * 0.2}
-              y={SPIN_RADIUS * 0.35}
-              width={SPIN_RADIUS * 1.6}
-              height={SPIN_RADIUS * 0.16}
-              opacity={0.25}
-              color={planetColors[0]}
-            />
-            <Oval
-              x={SPIN_RADIUS * 0.45}
-              y={SPIN_RADIUS * 0.9}
-              width={SPIN_RADIUS * 1.0}
-              height={SPIN_RADIUS * 0.14}
-              opacity={0.35}
-              color={planetColors[2]}
-            />
-            <Oval
-              x={SPIN_RADIUS * 0.3}
-              y={SPIN_RADIUS * 1.45}
-              width={SPIN_RADIUS * 1.3}
-              height={SPIN_RADIUS * 0.14}
-              opacity={0.5}
-              color={planetColors[2]}
-            />
-            {/* Tile 2 (offset by SPIN_RADIUS*2 for seamless loop) */}
-            <Oval
-              x={SPIN_RADIUS * 2 + SPIN_RADIUS * 0.2}
-              y={SPIN_RADIUS * 0.35}
-              width={SPIN_RADIUS * 1.6}
-              height={SPIN_RADIUS * 0.16}
-              opacity={0.25}
-              color={planetColors[0]}
-            />
-            <Oval
-              x={SPIN_RADIUS * 2 + SPIN_RADIUS * 0.45}
-              y={SPIN_RADIUS * 0.9}
-              width={SPIN_RADIUS * 1.0}
-              height={SPIN_RADIUS * 0.07}
-              opacity={0.35}
-              color={planetColors[2]}
-            />
-            <Oval
-              x={SPIN_RADIUS * 2 + SPIN_RADIUS * 0.3}
-              y={SPIN_RADIUS * 1.45}
-              width={SPIN_RADIUS * 2}
-              height={SPIN_RADIUS * 0.1}
-              opacity={0.5}
-              color={planetColors[2]}
-            />
-          </Canvas>
-        </Animated.View>
-      </View>
+      {/* Spinning surface texture (View-based overlay) */}
+      <PlanetSpinOverlay
+        cx={PLANET_CX}
+        cy={PLANET_CY}
+        radius={PLANET_RADIUS}
+        partnershipId={partnershipId}
+        loadout={loadout}
+      />
+
+      {/* Accessories on top of spin overlay */}
+      {loadout.celestial_accessory && (
+        <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+          <PlanetAccessoryElements
+            cx={PLANET_CX}
+            cy={PLANET_CY}
+            radius={PLANET_RADIUS}
+            partnershipId={partnershipId}
+            loadout={loadout}
+          />
+        </Canvas>
+      )}
 
       {/* My star (tappable) */}
       <Pressable
@@ -520,6 +433,16 @@ export default function PlanetScreen() {
         subtitle="Your stars are aligning"
         onDismiss={() => setStreakPopupVisible(false)}
       />
+
+      <SkinShopOverlay
+        visible={shopVisible}
+        partnershipId={partnershipId}
+        currentStardust={partnership?.stardust ?? 0}
+        loadout={loadout}
+        onClose={() => setShopVisible(false)}
+        onLoadoutChange={handleLoadoutChange}
+        onStardustChange={handleStardustChange}
+      />
     </View>
   );
 }
@@ -552,11 +475,15 @@ const styles = StyleSheet.create({
     fontSize: moderateScale(12),
     fontWeight: '600',
   },
-  journalButton: {
+  headerRight: {
     position: 'absolute',
     right: moderateScale(16),
     top: 0,
     zIndex: 11,
+    flexDirection: 'row',
+    gap: moderateScale(12),
+  },
+  headerButton: {
     padding: moderateScale(4),
   },
   titleCenter: {
@@ -575,23 +502,6 @@ const styles = StyleSheet.create({
   },
   canvas: {
     flex: 1,
-  },
-  spinMask: {
-    position: 'absolute',
-    width: SPIN_RADIUS * 2,
-    height: SPIN_RADIUS * 2,
-    left: PLANET_CX - SPIN_RADIUS,
-    top: PLANET_CY - SPIN_RADIUS,
-    borderRadius: SPIN_RADIUS,
-    overflow: 'hidden',
-  },
-  spinScroll: {
-    width: SPIN_RADIUS * 4,
-    height: SPIN_RADIUS * 2,
-  },
-  spinCanvas: {
-    width: SPIN_RADIUS * 4,
-    height: SPIN_RADIUS * 2,
   },
   partnerGlowWrap: {
     position: 'absolute',

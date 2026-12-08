@@ -136,6 +136,40 @@ export interface EventInvite {
   created_at: string;
 }
 
+export type SkinSlot = 'base_color' | 'surface_texture' | 'atmosphere' | 'celestial_accessory';
+
+export interface SkinDefinition {
+  id: number;
+  slot: SkinSlot;
+  slug: string;
+  name: string;
+  description: string;
+  price: number;
+  visual_config: Record<string, any>;
+  sort_order: number;
+  is_owned: boolean;
+  is_equipped: boolean;
+}
+
+export interface SkinCatalog {
+  base_color: SkinDefinition[];
+  surface_texture: SkinDefinition[];
+  atmosphere: SkinDefinition[];
+  celestial_accessory: SkinDefinition[];
+}
+
+export interface SkinLoadout {
+  base_color: SkinDefinition | null;
+  surface_texture: SkinDefinition | null;
+  atmosphere: SkinDefinition | null;
+  celestial_accessory: SkinDefinition | null;
+}
+
+export interface PurchaseResponse {
+  owned_skin: SkinDefinition;
+  stardust_balance: number;
+}
+
 export interface AuthContextType {
   user: User | null;
   isLoading: boolean;
