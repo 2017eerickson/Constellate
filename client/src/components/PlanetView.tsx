@@ -210,7 +210,7 @@ export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout
           cx={cx + Math.cos(a.angle) * radius * 1.35}
           cy={cy + Math.sin(a.angle) * radius * 1.35 * 0.3}
           r={radius * (0.03 + Math.abs(Math.sin(i * 53.7)) * 0.04)}
-          color={'#ffffff'}
+          color={'#d4d4d4'}
         />
       ))}
 
@@ -219,7 +219,7 @@ export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout
           cx={cx + radius * 1.2}
           cy={cy - radius * 0.4}
           r={radius * 0.22}
-          color={'#ffffff'}
+          color={'#d4d4d4'}
         />
       )}
 
@@ -231,7 +231,7 @@ export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout
               cx={cx + radius * 1.1 - i * radius * 0.12}
               cy={cy - radius * 0.45 + i * radius * 0.08}
               r={radius * 0.08 * (1 - i * 0.1)}
-              color={'#ffffff'}
+              color={'#d4d4d4'}
               opacity={0.9 - i * 0.1}
             />
           ))}
@@ -239,7 +239,7 @@ export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout
             cx={cx + radius * 1.1}
             cy={cy - radius * 0.45}
             r={radius * 0.12}
-            color={'#ffffff'}
+            color={'#d4d4d4'}
           />
         </>
       )}
