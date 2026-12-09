@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useFonts, Megrim_400Regular } from '@expo-google-fonts/megrim';
 import { useAuth } from '../context/AuthContext';
 import { ActionButton, AppText as Text, LandingBackground } from '../components';
 import { scale, moderateScale } from '../styles/scale';
@@ -19,7 +18,6 @@ import { commonStyles } from '../styles/common';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function SignInScreen() {
-  const [fontsLoaded] = useFonts({ Megrim_400Regular });
   const { signIn, signInWithEmail, register } = useAuth();
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);

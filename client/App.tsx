@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFonts, SyneMono_400Regular } from '@expo-google-fonts/syne-mono';
+import { Megrim_400Regular } from '@expo-google-fonts/megrim';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -125,7 +126,7 @@ function AppNavigator() {
 }
 
 export default function App() {
-  const [fontsLoaded] = useFonts({ SyneMono_400Regular });
+  const [fontsLoaded] = useFonts({ SyneMono_400Regular, Megrim_400Regular });
 
   useEffect(() => {
     configureGoogleSignIn();
