@@ -1,0 +1,394 @@
+[
+  {
+    "id": 1001,
+    "slot": "base_color",
+    "slug": "nebula-bloom",
+    "name": "Nebula Bloom",
+    "description": "Violet core with a magenta highlight.",
+    "price": 75,
+    "visual_config": {
+      "gradient_colors": ["#b05fd6", "#f6b8ee", "#3e1a6b"]
+    },
+    "sort_order": 1,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1002,
+    "slot": "base_color",
+    "slug": "lunar-pearl",
+    "name": "Lunar Pearl",
+    "description": "Moon white with a soft grey shadow.",
+    "price": 75,
+    "visual_config": {
+      "gradient_colors": ["#e2e0ec", "#ffffff", "#7f7c96"]
+    },
+    "sort_order": 2,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1003,
+    "slot": "base_color",
+    "slug": "saturn-ember",
+    "name": "Saturn Ember",
+    "description": "Burnt red-orange, like Saturn at dusk.",
+    "price": 50,
+    "visual_config": {
+      "gradient_colors": ["#e8743b", "#ffb27a", "#7a2414"]
+    },
+    "sort_order": 3,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1004,
+    "slot": "base_color",
+    "slug": "red-giant",
+    "name": "Red Giant",
+    "description": "Deep crimson with a rosy glow.",
+    "price": 50,
+    "visual_config": {
+      "gradient_colors": ["#d6283c", "#ff7a85", "#5c0a17"]
+    },
+    "sort_order": 4,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1005,
+    "slot": "base_color",
+    "slug": "midnight-indigo",
+    "name": "Midnight Indigo",
+    "description": "Near-black blue that glows electric.",
+    "price": 100,
+    "visual_config": {
+      "gradient_colors": ["#3b3fb8", "#8c96ff", "#120f42"]
+    },
+    "sort_order": 5,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1006,
+    "slot": "surface_texture",
+    "slug": "crater-field",
+    "name": "Crater Field",
+    "description": "3D craters with lit rims and shaded bowls.",
+    "price": 75,
+    "visual_config": {
+      "bands": [
+        { "x_pct": 0.4, "y_pct": 0.525, "w_pct": 0.34, "h_pct": 0.289, "opacity": 0.45, "color_index": 1 },
+        { "x_pct": 0.43, "y_pct": 0.555, "w_pct": 0.34, "h_pct": 0.289, "opacity": 0.6, "color_index": 2 },
+        { "x_pct": 0.491, "y_pct": 0.61, "w_pct": 0.245, "h_pct": 0.204, "opacity": 0.55, "color_index": 0 },
+        { "x_pct": 1.17, "y_pct": 0.435, "w_pct": 0.2, "h_pct": 0.17, "opacity": 0.45, "color_index": 1 },
+        { "x_pct": 1.2, "y_pct": 0.465, "w_pct": 0.2, "h_pct": 0.17, "opacity": 0.6, "color_index": 2 },
+        { "x_pct": 1.236, "y_pct": 0.497, "w_pct": 0.144, "h_pct": 0.12, "opacity": 0.55, "color_index": 0 },
+        { "x_pct": 1.01, "y_pct": 0.992, "w_pct": 0.42, "h_pct": 0.357, "opacity": 0.45, "color_index": 1 },
+        { "x_pct": 1.04, "y_pct": 1.022, "w_pct": 0.42, "h_pct": 0.357, "opacity": 0.6, "color_index": 2 },
+        { "x_pct": 1.116, "y_pct": 1.089, "w_pct": 0.302, "h_pct": 0.252, "opacity": 0.55, "color_index": 0 },
+        { "x_pct": 0.55, "y_pct": 1.218, "w_pct": 0.24, "h_pct": 0.204, "opacity": 0.45, "color_index": 1 },
+        { "x_pct": 0.58, "y_pct": 1.248, "w_pct": 0.24, "h_pct": 0.204, "opacity": 0.6, "color_index": 2 },
+        { "x_pct": 0.623, "y_pct": 1.286, "w_pct": 0.173, "h_pct": 0.144, "opacity": 0.55, "color_index": 0 },
+        { "x_pct": 0.9, "y_pct": 0.91, "w_pct": 0.14, "h_pct": 0.119, "opacity": 0.45, "color_index": 1 },
+        { "x_pct": 0.93, "y_pct": 0.941, "w_pct": 0.14, "h_pct": 0.119, "opacity": 0.6, "color_index": 2 },
+        { "x_pct": 0.955, "y_pct": 0.963, "w_pct": 0.101, "h_pct": 0.084, "opacity": 0.55, "color_index": 0 }
+      ]
+    },
+    "sort_order": 2,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1007,
+    "slot": "surface_texture",
+    "slug": "storm-eye",
+    "name": "Storm Eye",
+    "description": "One great storm under a thin band.",
+    "price": 100,
+    "visual_config": {
+      "bands": [
+        { "x_pct": 0.1, "y_pct": 0.6, "w_pct": 1.8, "h_pct": 0.06, "opacity": 0.3, "color_index": 2 },
+        { "x_pct": 0.1, "y_pct": 0.75, "w_pct": 1.6, "h_pct": 0.04, "opacity": 0.35, "color_index": 1 },
+        { "x_pct": 1.0, "y_pct": 1.08, "w_pct": 0.62, "h_pct": 0.3, "opacity": 0.45, "color_index": 2 },
+        { "x_pct": 1.1, "y_pct": 1.14, "w_pct": 0.42, "h_pct": 0.18, "opacity": 0.5, "color_index": 1 },
+        { "x_pct": 1.22, "y_pct": 1.19, "w_pct": 0.18, "h_pct": 0.08, "opacity": 0.65, "color_index": 2 }
+      ]
+    },
+    "sort_order": 3,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1008,
+    "slot": "surface_texture",
+    "slug": "gas-giant",
+    "name": "Gas Giant",
+    "description": "Soft full-width stripes, Jupiter style.",
+    "price": 50,
+    "visual_config": {
+      "bands": [
+        { "x_pct": -0.1, "y_pct": 0.22, "w_pct": 2.2, "h_pct": 0.18, "opacity": 0.45, "color_index": 1 },
+        { "x_pct": -0.1, "y_pct": 0.48, "w_pct": 2.2, "h_pct": 0.12, "opacity": 0.3, "color_index": 2 },
+        { "x_pct": -0.1, "y_pct": 0.68, "w_pct": 2.2, "h_pct": 0.22, "opacity": 0.35, "color_index": 1 },
+        { "x_pct": -0.1, "y_pct": 0.98, "w_pct": 2.2, "h_pct": 0.14, "opacity": 0.35, "color_index": 2 },
+        { "x_pct": -0.1, "y_pct": 1.2, "w_pct": 2.2, "h_pct": 0.2, "opacity": 0.4, "color_index": 1 },
+        { "x_pct": -0.1, "y_pct": 1.46, "w_pct": 2.2, "h_pct": 0.12, "opacity": 0.4, "color_index": 2 },
+        { "x_pct": -0.1, "y_pct": 1.66, "w_pct": 2.2, "h_pct": 0.2, "opacity": 0.5, "color_index": 2 }
+      ]
+    },
+    "sort_order": 4,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1009,
+    "slot": "surface_texture",
+    "slug": "liquid-marble",
+    "name": "Liquid Marble",
+    "description": "Swirly blobs like poured paint.",
+    "price": 75,
+    "visual_config": {
+      "bands": [
+        { "x_pct": 0.2, "y_pct": 0.49, "w_pct": 0.5, "h_pct": 0.22, "opacity": 0.4, "color_index": 1 },
+        { "x_pct": 0.29, "y_pct": 0.534, "w_pct": 0.275, "h_pct": 0.11, "opacity": 0.3, "color_index": 2 },
+        { "x_pct": 0.8, "y_pct": 0.38, "w_pct": 0.6, "h_pct": 0.2, "opacity": 0.4, "color_index": 1 },
+        { "x_pct": 0.908, "y_pct": 0.42, "w_pct": 0.33, "h_pct": 0.1, "opacity": 0.3, "color_index": 2 },
+        { "x_pct": 1.1, "y_pct": 0.77, "w_pct": 0.5, "h_pct": 0.26, "opacity": 0.4, "color_index": 1 },
+        { "x_pct": 1.19, "y_pct": 0.822, "w_pct": 0.275, "h_pct": 0.13, "opacity": 0.3, "color_index": 2 },
+        { "x_pct": 0.5, "y_pct": 0.77, "w_pct": 0.4, "h_pct": 0.16, "opacity": 0.4, "color_index": 1 },
+        { "x_pct": 0.572, "y_pct": 0.802, "w_pct": 0.22, "h_pct": 0.08, "opacity": 0.3, "color_index": 2 },
+        { "x_pct": 0.225, "y_pct": 1.05, "w_pct": 0.55, "h_pct": 0.2, "opacity": 0.4, "color_index": 1 },
+        { "x_pct": 0.324, "y_pct": 1.09, "w_pct": 0.303, "h_pct": 0.1, "opacity": 0.3, "color_index": 2 },
+        { "x_pct": 0.65, "y_pct": 1.21, "w_pct": 0.6, "h_pct": 0.22, "opacity": 0.4, "color_index": 1 },
+        { "x_pct": 0.758, "y_pct": 1.254, "w_pct": 0.33, "h_pct": 0.11, "opacity": 0.3, "color_index": 2 },
+        { "x_pct": 1.05, "y_pct": 1.47, "w_pct": 0.4, "h_pct": 0.16, "opacity": 0.4, "color_index": 1 },
+        { "x_pct": 1.122, "y_pct": 1.502, "w_pct": 0.22, "h_pct": 0.08, "opacity": 0.3, "color_index": 2 }
+      ]
+    },
+    "sort_order": 5,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1010,
+    "slot": "atmosphere",
+    "slug": "cloud-wisps",
+    "name": "Cloud Wisps",
+    "description": "A white misty halo.",
+    "price": 50,
+    "visual_config": {
+      "layers": [
+        { "radius_offset": 16, "opacity": 0.06, "blur": 14, "color": "#c0c4de" },
+        { "radius_offset": 8, "opacity": 0.09, "blur": 6, "color": "#c0c4de" },
+        { "radius_offset": 3, "opacity": 0.12, "blur": 3, "color": "#d0d0e0" }
+      ]
+    },
+    "sort_order": 2,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1011,
+    "slot": "atmosphere",
+    "slug": "stardust-haze",
+    "name": "Stardust Haze",
+    "description": "Lilac haze with tiny stars.",
+    "price": 75,
+    "visual_config": {
+      "layers": [
+        { "radius_offset": 18, "opacity": 0.12, "blur": 14, "color": "#c9b8ff" },
+        { "radius_offset": 8, "opacity": 0.14, "blur": 6, "color": "#c9b8ff" }
+      ],
+      "particles": {
+        "count": 22,
+        "max_offset": 50,
+        "min_size": 1.5,
+        "max_size": 3.5,
+        "opacity": 0.5,
+        "color": "#c9b8ff"
+      }
+    },
+    "sort_order": 3,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1012,
+    "slot": "atmosphere",
+    "slug": "northern-lights",
+    "name": "Northern Lights",
+    "description": "Violet outside, mint inside.",
+    "price": 75,
+    "visual_config": {
+      "layers": [
+        { "radius_offset": 22, "opacity": 0.18, "blur": 16, "color": "#8a5cff" },
+        { "radius_offset": 10, "opacity": 0.22, "blur": 7, "color": "#5cffc0" }
+      ]
+    },
+    "sort_order": 4,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1013,
+    "slot": "atmosphere",
+    "slug": "void-aura",
+    "name": "Void Aura",
+    "description": "A dark, smoky halo with a violet rim.",
+    "price": 75,
+    "visual_config": {
+      "layers": [
+        { "radius_offset": 40, "opacity": 0.6, "blur": 26, "color": "#05020c" },
+        { "radius_offset": 22, "opacity": 0.55, "blur": 14, "color": "#2d1450" },
+        { "radius_offset": 7, "opacity": 0.5, "blur": 5, "color": "#7a4cff" }
+      ]
+    },
+    "sort_order": 5,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1019,
+    "slot": "atmosphere",
+    "slug": "solar-corona",
+    "name": "Solar Corona",
+    "description": "An intense golden blaze like a miniature sun.",
+    "price": 100,
+    "visual_config": {
+      "layers": [
+        { "radius_offset": 25, "opacity": 0.3, "blur": 18, "color": "#ffd700" },
+        { "radius_offset": 12, "opacity": 0.35, "blur": 8, "color": "#ffaa00" }
+      ]
+    },
+    "sort_order": 6,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1014,
+    "slot": "celestial_accessory",
+    "slug": "single-ring",
+    "name": "Single Ring",
+    "description": "One wide champagne ring.",
+    "price": 50,
+    "visual_config": {
+      "type": "double_rings",
+      "rings": [
+        { "w_scale": 3.42, "h_scale": 0.5, "y_offset": -0.05, "opacity": 0.75, "color": "rgba(255, 228, 190, 0.85)" }
+      ]
+    },
+    "sort_order": 1,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1015,
+    "slot": "celestial_accessory",
+    "slug": "double-ring",
+    "name": "Double Ring",
+    "description": "Two rings with a gap between.",
+    "price": 75,
+    "visual_config": {
+      "type": "double_rings",
+      "rings": [
+        { "w_scale": 3.6, "h_scale": 0.55, "y_offset": -0.05, "opacity": 0.65, "color": "rgba(255, 210, 150, 0.8)" },
+        { "w_scale": 3.06, "h_scale": 0.42, "y_offset": -0.05, "opacity": 0.55, "color": "rgba(255, 240, 220, 0.7)" }
+      ]
+    },
+    "sort_order": 2,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1016,
+    "slot": "celestial_accessory",
+    "slug": "atom-orbits",
+    "name": "Atom Orbits",
+    "description": "Two thin crossing orbits, a tiny moon on each.",
+    "price": 100,
+    "visual_config": {
+      "type": "double_rings",
+      "rings": [
+        {
+          "w_scale": 3.24,
+          "h_scale": 0.55,
+          "y_offset": 0.0,
+          "opacity": 0.75,
+          "color": "rgba(255, 255, 255, 0.75)",
+          "tilt_deg": 24,
+          "stroke_scale": 0.022,
+          "beads": [{ "angle_deg": 30, "size_scale": 0.06, "color": "#ffffff" }]
+        },
+        {
+          "w_scale": 3.24,
+          "h_scale": 0.55,
+          "y_offset": 0.0,
+          "opacity": 0.75,
+          "color": "rgba(255, 255, 255, 0.75)",
+          "tilt_deg": -24,
+          "stroke_scale": 0.022,
+          "beads": [{ "angle_deg": 215, "size_scale": 0.06, "color": "#ffffff" }]
+        }
+      ]
+    },
+    "sort_order": 3,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1017,
+    "slot": "celestial_accessory",
+    "slug": "comet-trail",
+    "name": "Comet Trail",
+    "description": "A pink comet streaking past.",
+    "price": 75,
+    "visual_config": {
+      "type": "comet_trail",
+      "comet_radius": 4,
+      "trail_length": 40,
+      "orbit_radius_scale": 1.7,
+      "color": "#ffd1ec",
+      "trail_color": "rgba(255, 170, 220, 0.35)"
+    },
+    "sort_order": 4,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  },
+  {
+    "id": 1018,
+    "slot": "celestial_accessory",
+    "slug": "asteroid-belt",
+    "name": "Asteroid Belt",
+    "description": "A loose band of tumbling rocks.",
+    "price": 75,
+    "visual_config": {
+      "type": "asteroid_belt",
+      "dot_count": 24,
+      "orbit_radius_scale": 1.35,
+      "color": "rgba(190, 185, 205, 0.75)"
+    },
+    "sort_order": 5,
+    "is_active": true,
+    "is_owned": true,
+    "is_equipped": false
+  }
+]

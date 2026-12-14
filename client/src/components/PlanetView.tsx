@@ -8,6 +8,8 @@ import {
   Blur,
   Paint,
   Oval,
+  Group,
+  Skia,
 } from '@shopify/react-native-skia';
 import Animated, {
   useSharedValue,
@@ -68,8 +70,8 @@ function getAtmosphereLayers(loadout: SkinLoadout, fallbackColor: string): Atmos
     return loadout.atmosphere.visual_config.layers;
   }
   return [
-    { radius_offset: 30, opacity: 0.15, blur: 25, color: fallbackColor },
-    { radius_offset: 15, opacity: 0.2, blur: 12, color: fallbackColor },
+    { radius_offset: 18, opacity: 0.12, blur: 14, color: fallbackColor },
+    { radius_offset: 8, opacity: 0.16, blur: 6, color: fallbackColor },
   ];
 }
 
@@ -82,8 +84,8 @@ interface RingDef {
 }
 
 const DEFAULT_RINGS: RingDef[] = [
-  { w_scale: 3.1, h_scale: 0.3, y_offset: -0.15, opacity: 0.5, color: 'rgba(255, 255, 255, 0.6)' },
-  { w_scale: 2.9, h_scale: 0.22, y_offset: 0.05, opacity: 0.4, color: 'rgba(255, 255, 255, 0.5)' },
+  { w_scale: 3.42, h_scale: 0.3, y_offset: -0.15, opacity: 0.5, color: 'rgba(255, 255, 255, 0.6)' },
+  { w_scale: 3.15, h_scale: 0.22, y_offset: 0.05, opacity: 0.4, color: 'rgba(255, 255, 255, 0.5)' },
 ];
 
 function getRings(loadout: SkinLoadout): RingDef[] {
@@ -122,27 +124,56 @@ function generateAsteroidPositions(count: number, orbitScale: number, seed: numb
   return positions;
 }
 
+function generateParticlePositions(
+  count: number,
+  maxOffset: number,
+  minSize: number,
+  maxSize: number,
+  radius: number,
+  seed: number,
+) {
+  const particles: { angle: number; dist: number; size: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + Math.sin(seed + i * 73.1) * 0.4;
+    const dist = radius + 5 + Math.abs(Math.sin(seed + i * 137.5)) * maxOffset;
+    const size = minSize + Math.abs(Math.cos(seed + i * 53.7)) * (maxSize - minSize);
+    particles.push({ angle, dist, size });
+  }
+  return particles;
+}
+
 export function PlanetSkiaElements({ cx, cy, radius, partnershipId, loadout }: PlanetSkiaElementsProps) {
   const planetColors = getColors(partnershipId, loadout);
   const atmosphereLayers = getAtmosphereLayers(loadout, planetColors[1]);
   const rings = getRings(loadout);
   const accessoryType = getAccessoryType(loadout);
 
+  // Atmosphere particles (e.g. Stardust Haze)
+  const particleConfig = loadout.atmosphere?.visual_config?.particles as
+    | { count: number; max_offset: number; min_size: number; max_size: number; opacity: number; color: string }
+    | undefined;
+
+  // Clip atmosphere to only render outside the planet edge
+  const atmosphereClip = Skia.Path.Make();
+  atmosphereClip.addCircle(cx, cy, radius);
+
   return (
     <>
-      {atmosphereLayers.map((layer, i) => (
-        <Circle
-          key={`atmo-${i}`}
-          cx={cx}
-          cy={cy}
-          r={radius + layer.radius_offset}
-          opacity={layer.opacity}
-        >
-          <Paint color={layer.color}>
-            <Blur blur={layer.blur} />
-          </Paint>
-        </Circle>
-      ))}
+      <Group clip={atmosphereClip} invertClip>
+        {atmosphereLayers.map((layer, i) => (
+          <Circle
+            key={`atmo-${i}`}
+            cx={cx}
+            cy={cy}
+            r={radius + layer.radius_offset}
+            opacity={layer.opacity}
+          >
+            <Paint color={layer.color}>
+              <Blur blur={layer.blur} />
+            </Paint>
+          </Circle>
+        ))}
+      </Group>
 
       {(accessoryType === null || accessoryType === 'double_rings') && rings.map((ring, i) => (
         <Oval
@@ -175,6 +206,7 @@ export function PlanetSkiaElements({ cx, cy, radius, partnershipId, loadout }: P
           color={ring.color}
         />
       ))}
+
     </>
   );
 }
@@ -351,6 +383,10 @@ export default function PlanetView({ partnershipId, loadout, radius }: PlanetVie
 
   const hasAccessory = !!loadout.celestial_accessory;
 
+  const particleConfig = loadout.atmosphere?.visual_config?.particles as
+    | { count: number; max_offset: number; min_size: number; max_size: number; opacity: number; color: string }
+    | undefined;
+
   return (
     <View style={{ width: size, height: size }}>
       <Canvas style={{ width: size, height: size }}>
@@ -379,6 +415,28 @@ export default function PlanetView({ partnershipId, loadout, radius }: PlanetVie
             partnershipId={partnershipId}
             loadout={loadout}
           />
+        </Canvas>
+      )}
+      {/* Atmosphere particle layer (separate Canvas so blur doesn't wash them out) */}
+      {particleConfig && (
+        <Canvas style={{ position: 'absolute', width: size, height: size }}>
+          {generateParticlePositions(
+            particleConfig.count,
+            particleConfig.max_offset,
+            particleConfig.min_size,
+            particleConfig.max_size,
+            radius,
+            partnershipId,
+          ).map((p, i) => (
+            <Circle
+              key={`particle-${i}`}
+              cx={cx + Math.cos(p.angle) * p.dist}
+              cy={cy + Math.sin(p.angle) * p.dist}
+              r={p.size}
+              color={particleConfig.color}
+              opacity={particleConfig.opacity}
+            />
+          ))}
         </Canvas>
       )}
     </View>

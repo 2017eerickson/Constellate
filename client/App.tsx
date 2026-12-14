@@ -18,6 +18,7 @@ import PartnerDetailScreen from './src/screens/PartnerDetailScreen';
 import PlanetScreen from './src/screens/PlanetScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import JournalScreen from './src/screens/JournalScreen';
+import SkinPreviewScreen from './src/screens/SkinPreviewScreen';
 
 type AuthStackParamList = {
   SignIn: undefined;
@@ -31,6 +32,7 @@ type MainStackParamList = {
   Planet: { partnershipId: number };
   Journal: { partnershipId: number; partnerName: string };
   Settings: undefined;
+  SkinPreview: undefined;
 };
 
 type TabParamList = {
@@ -120,6 +122,11 @@ function AppNavigator() {
         name="Settings"
         component={SettingsScreen}
         options={{ headerShown: true, headerTitle: 'Settings' }}
+      />
+      <MainStack.Screen
+        name="SkinPreview"
+        component={SkinPreviewScreen}
+        options={{ headerShown: true, headerTitle: '', headerTransparent: true, headerTintColor: '#fff' }}
       />
     </MainStack.Navigator>
   );
