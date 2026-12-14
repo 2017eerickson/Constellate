@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
+import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { deactivateAccount } from '../services/auth';
 import { AppText as Text, Card, ActionButton, SectionHeader } from '../components';
@@ -9,6 +10,7 @@ import { scale, moderateScale, verticalScale } from '../styles/scale';
 import { colors } from '../styles/colors';
 
 export default function SettingsScreen() {
+  const navigation = useNavigation<any>();
   const { user, signOut } = useAuth();
   const [copied, setCopied] = useState(false);
 
@@ -103,6 +105,19 @@ export default function SettingsScreen() {
           <Text style={styles.label}>Privacy Policy</Text>
         </View>
       </Card>
+
+      {__DEV__ && (
+        <>
+          <SectionHeader title="Developer Tools" />
+          <Card>
+            <ActionButton
+              variant="secondary"
+              onPress={() => navigation.navigate('SkinPreview')}
+              text="Skin Preview Gallery"
+            />
+          </Card>
+        </>
+      )}
 
       <ActionButton
         variant="secondary"

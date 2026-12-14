@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { AppText as Text } from '../components';
 import { scale, moderateScale } from '../styles/scale';
 import { CalendarEvent } from '../types';
@@ -43,26 +43,50 @@ export default function CalendarDayDetail({ date, events }: CalendarDayDetailPro
     return a.event.start.localeCompare(b.event.start);
   });
 
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  const toggleExpand = (key: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
   return (
     <View style={styles.container}>
       <Text style={styles.header}>{formatDayHeader(date)}</Text>
       {sorted.length === 0 ? (
         <Text style={styles.empty}>No events</Text>
       ) : (
-        sorted.map((item) => (
-          <View key={item.event.id + item.partnerName} style={styles.eventRow}>
-            <View style={[styles.colorBar, { backgroundColor: item.color }]} />
-            <View style={styles.eventContent}>
-              <Text style={styles.eventTime}>
-                {formatTime(item.event.start, item.event.is_all_day)}
-                {!item.event.is_all_day && ` - ${formatTime(item.event.end, false)}`}
-              </Text>
-              <Text style={styles.eventTitle}>{item.event.title}</Text>
-              <Text style={styles.partnerName}>{item.partnerName}</Text>
-            </View>
-          </View>
-        ))
-      )}
+        sorted.map((item) => {
+          const key = item.event.id + item.partnerName;
+          return (
+            <TouchableOpacity
+              key={key}
+              style={styles.eventRow}
+              activeOpacity={0.7}
+              onPress={() => toggleExpand(key)}
+            >
+              <View style={[styles.colorBar, { backgroundColor: item.color }]} />
+              <View style={styles.eventContent}>
+                <Text style={styles.eventTime}>
+                  {formatTime(item.event.start, item.event.is_all_day)}
+                  {!item.event.is_all_day && ` - ${formatTime(item.event.end, false)}`}
+                </Text>
+                <Text
+                  style={styles.eventTitle}
+                  numberOfLines={expanded.has(key) ? undefined : 1}
+                >
+                  {item.event.title}
+                </Text>
+                <Text style={styles.partnerName}>{item.partnerName}</Text>
+              </View>
+            </TouchableOpacity>
+          );
+        }))
+      }
     </View>
   );
 }
