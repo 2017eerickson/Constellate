@@ -1,171 +1,100 @@
 # Constellate
 
-For people who want to stay deeply connected to their non-monogamous relationships,
-who are separated by distance or want to find new ways to connect amid busy schedules,
-Constellate is a non-monogamous, gamified relationship and lifestyle app.
-Unlike other gamified relationship and lifestyle apps,
-Constellate gives polyamorous people the same connection tools monogamous couples have, built for the realities of polyamory.
+A gamified relationship app that gives polyamorous people the same connection tools monogamous couples have — built for the realities of non-monogamy.
 
-## Tech Stack
+![Screenshot of the main page](docs/screenshot.png)
 
-- **Backend:** Django 6.0 + Django REST Framework
-- **Frontend:** React Native (Expo)
-- **Database:** PostgreSQL 15
-- **Containerization:** Docker Compose
+## Features
+- Google SSO authentication with JWT session management
+- Partner connections via unique invite codes
+- Shared streaks and Stardust points across partnerships
+- Support for multiple relationship styles (hierarchical, non-hierarchical, relationship anarchy, parallel)
+- Shared Google Calendar integration
+- Daily connection questions per partnership
+- Daily self-love prompts for your personal planet
+- Planet design store with custom skins
+- Affection sending between partners
+- Mood updating, sharing, and tracking
+- Special dates tracker
 
-## Project Structure
+## Tech stack
+React Native (Expo SDK 54), Django 6.0, Django REST Framework, PostgreSQL 15, Docker Compose
 
-```
-constellate/
-├── server/                          # Django backend
-│   ├── dockerfile
-│   ├── manage.py
-│   ├── constellate_proj/            # Django project config
-│   │   ├── settings.py
-│   │   ├── urls.py
-│   │   ├── wsgi.py
-│   │   └── asgi.py
-│   ├── user_app/                    # Auth & identity
-│   │   ├── models.py               # Custom User model
-│   │   └── migrations/
-│   ├── profile_app/                 # Display & social info
-│   │   ├── models.py               # Profile model
-│   │   └── migrations/
-│   ├── relationship_app/            # Partner connections
-│   │   ├── models.py               # Partnership model
-│   │   ├── signals.py              # Auto-create self-partnership on signup
-│   │   └── migrations/
-│   └── gamification_app/            # Points & streaks
-│       ├── models.py               # Stardust, Streak, StreakActivity
-│       └── migrations/
-├── client/                          # React Native (Expo) frontend
-│   ├── App.js
-│   ├── app.json
-│   └── package.json
-├── docker-compose.yml
-├── requirements.txt
-├── .env                             # Environment variables (not committed)
-└── .gitignore
-```
+## Getting started
 
-## Models
+Requires Docker and Node.js.
 
-### User (`user_app`)
-Extends `AbstractUser`. Login via email (Google SSO).
-
-| Field | Type | Notes |
-|-------|------|-------|
-| email | EmailField | unique, used as `USERNAME_FIELD` |
-| birthday | DateField | nullable |
-| is_verified | BooleanField | default `False` |
-| partner_code | CharField(8) | unique, auto-generated, not editable |
-| created_at | DateTimeField | auto |
-| updated_at | DateTimeField | auto |
-
-### Profile (`profile_app`)
-OneToOne → User. Stores relationship preferences.
-
-| Field | Type | Notes |
-|-------|------|-------|
-| user | OneToOneField → User | cascade delete |
-| relationship_style | CharField(30) | choices: hierarchical, non_hierarchical, relationship_anarchy, parallel, other |
-| created_at | DateTimeField | auto |
-| updated_at | DateTimeField | auto |
-
-### Partnership (`relationship_app`)
-Two ForeignKeys to User. A self-partnership (soulmate) is auto-created on signup via signal.
-
-| Field | Type | Notes |
-|-------|------|-------|
-| initiator | ForeignKey → User | who sent the invite |
-| partner | ForeignKey → User | who received the invite |
-| status | CharField(20) | pending, active, paused, ended |
-| relation | CharField(20) | soulmate, romantic, platonic, metamour, other |
-| started_at | DateTimeField | auto |
-| ended_at | DateTimeField | nullable |
-
-Constraint: `unique_together = ('initiator', 'partner')`
-
-### Stardust (`gamification_app`)
-Points earned per user per partnership.
-
-| Field | Type | Notes |
-|-------|------|-------|
-| partnership | ForeignKey → Partnership | cascade delete |
-| user | ForeignKey → User | cascade delete |
-| total | PositiveIntegerField | default 0 |
-
-Constraint: `unique_together = ('partnership', 'user')`
-
-### Streak (`gamification_app`)
-OneToOne → Partnership. Shared streak counter.
-
-| Field | Type | Notes |
-|-------|------|-------|
-| partnership | OneToOneField → Partnership | cascade delete |
-| current_count | PositiveIntegerField | default 0 |
-| longest_count | PositiveIntegerField | default 0 |
-| last_completed_at | DateTimeField | nullable |
-
-### StreakActivity (`gamification_app`)
-Tracks each user's last activity within a streak.
-
-| Field | Type | Notes |
-|-------|------|-------|
-| streak | ForeignKey → Streak | cascade delete |
-| user | ForeignKey → User | cascade delete |
-| last_activity_at | DateTimeField | auto-updated |
-
-Constraint: `unique_together = ('streak', 'user')`
-
-## Model Relationships
-
-```
-User
- ├── 1:1 → Profile
- ├── 1:N → Partnership (as initiator)
- ├── 1:N → Partnership (as partner)
- ├── 1:N → Stardust
- └── 1:N → StreakActivity
-
-Partnership
- ├── 1:1 → Streak
- └── 1:N → Stardust
-
-Streak
- └── 1:N → StreakActivity
-```
-
-## Setup
-
-### Prerequisites
-- Docker & Docker Compose
-- Node.js (for Expo client)
-
-### Environment Variables
-Create a `.env` file in the project root:
-```
-POSTGRES_DB=constellate
-POSTGRES_USER=your_user
-POSTGRES_PASSWORD=your_password
-DATABASE_HOST=db
-DATABASE_PORT=5432
-```
-
-### Run the Backend
 ```bash
+git clone https://github.com/2017eerickson/constellate.git
+cd constellate
 docker compose up --build
 ```
-This starts PostgreSQL on port 5433 (host) and Django on port 8000.
 
-### Run Migrations
-```bash
-docker compose exec backend python manage.py migrate
-```
-
-### Run the Client
+In a separate terminal:
 ```bash
 cd client
 npm install
-npx expo start
+npm run ios
 ```
+
+Backend runs at http://localhost:8000
+
+| Variable | Description |
+|---|---|
+| `POSTGRES_DB` | Database name |
+| `POSTGRES_USER` | Database user |
+| `POSTGRES_PASSWORD` | Database password |
+| `DATABASE_HOST` | Database host (use `db` for Docker) |
+| `DATABASE_PORT` | Database port (default `5432`) |
+| `GOOGLE_OAUTH_CLIENT_ID` | Google OAuth web client ID |
+| `DJANGO_SECRET_KEY` | Django secret key |
+
+## Tests
+
+```bash
+docker compose exec backend python manage.py test
+```
+
+## Technical decisions
+
+**Problem:** App needs smooth zoom transitions and continuous planet orbits that can't drop frames during re-renders or API calls.
+**Solution:** Chose Reanimated — the only option that runs animations on the UI thread. It has native Skia integration and keeps animation and logic on separate threads so neither suffers from contention.
+
+**Problem:** The celestial UI (planets, glows, orbital paths, particle fields) can't be built with standard React Native views.
+**Solution:** Chose Skia — GPU-rendered shapes, gradients, blur, and shaders through a declarative React API. Lottie can't do data-driven graphics, SVG gets hacky with glow/blur effects, and Skia is the only graphics library with native Reanimated integration.
+
+## Bugs documented
+
+**Bug:** After extracting a `<LoadingState>` wrapper component that conditionally renders a spinner or its children, the app crashed with "Cannot read property of null" on `partnership.initiator` — even though `LoadingState` was supposed to prevent rendering when `partnership` was null.
+
+```jsx
+<LoadingState loading={!partnership}>
+  <Text>{partnership!.status}</Text>
+</LoadingState>
+```
+
+**Root cause:** JSX compiles to `React.createElement()` calls, and JavaScript evaluates all function arguments before calling the function. So `partnership!.status` runs immediately — before `LoadingState` ever checks the `loading` prop. A parent component can choose not to render children, but it can't prevent them from being evaluated.
+
+**Fix:** Early return before the JSX so the null access is never reached:
+
+```jsx
+if (!partnership) {
+  return <LoadingState loading error={...}><></></LoadingState>;
+}
+
+// partnership is guaranteed non-null here
+return <Text>{partnership.initiator.id}</Text>;
+```
+
+**Takeaways:**
+1. Conditional wrapper components don't prevent child expressions from running — JSX is function calls, not templates.
+2. Non-null assertions (`!`) only silence TypeScript; they're stripped at runtime and provide zero null protection.
+3. Early returns are the safest null-guarding pattern — they provide both runtime protection (code below never executes) and compile-time narrowing (TypeScript deduces the variable is non-null past the return).
+4. Always validate on the backend too — the frontend UI may guard against bad state, but endpoints need their own protection against direct external requests.
+
+## Roadmap
+- [ ] Push notifications for streak reminders
+- [ ] Shared playlist
+- [ ] Shared pet
+- [ ] Gift giving
+- [ ] Shared photo album

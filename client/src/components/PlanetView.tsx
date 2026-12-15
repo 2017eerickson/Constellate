@@ -75,12 +75,21 @@ function getAtmosphereLayers(loadout: SkinLoadout, fallbackColor: string): Atmos
   ];
 }
 
+interface BeadDef {
+  angle_deg: number;
+  size_scale: number;
+  color: string;
+}
+
 interface RingDef {
   w_scale: number;
   h_scale: number;
   y_offset: number;
   opacity: number;
   color: string;
+  tilt_deg?: number;
+  stroke_scale?: number;
+  beads?: BeadDef[];
 }
 
 const DEFAULT_RINGS: RingDef[] = [
@@ -175,7 +184,7 @@ export function PlanetSkiaElements({ cx, cy, radius, partnershipId, loadout }: P
         ))}
       </Group>
 
-      {(accessoryType === null || accessoryType === 'double_rings') && rings.map((ring, i) => (
+      {(accessoryType === null || accessoryType === 'double_rings') && rings.filter((r) => !r.tilt_deg).map((ring, i) => (
         <Oval
           key={`ring-back-${i}`}
           x={cx - radius * (ring.w_scale / 2)}
@@ -195,7 +204,7 @@ export function PlanetSkiaElements({ cx, cy, radius, partnershipId, loadout }: P
         />
       </Circle>
 
-      {(accessoryType === null || accessoryType === 'double_rings') && rings.map((ring, i) => (
+      {(accessoryType === null || accessoryType === 'double_rings') && rings.filter((r) => !r.tilt_deg).map((ring, i) => (
         <Oval
           key={`ring-front-${i}`}
           x={cx - radius * (ring.w_scale / 2)}
@@ -223,8 +232,8 @@ export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout
 
   return (
     <>
-      {/* Double rings */}
-      {accessoryType === 'double_rings' && rings.map((ring, i) => (
+      {/* Double rings (filled) */}
+      {accessoryType === 'double_rings' && rings.filter((r) => !r.tilt_deg).map((ring, i) => (
         <Oval
           key={`ring-acc-${i}`}
           x={cx - radius * (ring.w_scale / 2)}
@@ -236,6 +245,45 @@ export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout
         />
       ))}
 
+      {/* Tilted stroke rings with beads (Atom Orbits) */}
+      {accessoryType === 'double_rings' && rings.filter((r) => !!r.tilt_deg).map((ring, i) => {
+        const tiltRad = ((ring.tilt_deg ?? 0) * Math.PI) / 180;
+        const rw = radius * ring.w_scale;
+        const rh = radius * ring.h_scale;
+        const rx = cx - rw / 2;
+        const ry = cy + radius * ring.y_offset - rh / 2;
+        const strokeWidth = radius * (ring.stroke_scale ?? 0.02);
+        return (
+          <Group key={`ring-tilt-${i}`} transform={[{ rotate: tiltRad }]} origin={vec(cx, cy)}>
+            <Oval
+              x={rx}
+              y={ry}
+              width={rw}
+              height={rh}
+              opacity={ring.opacity}
+              color={ring.color}
+              style="stroke"
+              strokeWidth={strokeWidth}
+            />
+            {ring.beads?.map((bead, j) => {
+              const beadRad = (bead.angle_deg * Math.PI) / 180;
+              const bx = cx + (rw / 2) * Math.cos(beadRad);
+              const by = cy + radius * ring.y_offset + (rh / 2) * Math.sin(beadRad);
+              return (
+                <Circle
+                  key={`bead-${i}-${j}`}
+                  cx={bx}
+                  cy={by}
+                  r={radius * bead.size_scale}
+                  color={bead.color}
+                  opacity={ring.opacity}
+                />
+              );
+            })}
+          </Group>
+        );
+      })}
+
       {accessoryType === 'asteroid_belt' && asteroids.map((a, i) => (
         <Circle
           key={`ast-${i}`}
@@ -243,6 +291,7 @@ export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout
           cy={cy + Math.sin(a.angle) * radius * 1.35 * 0.3}
           r={radius * (0.03 + Math.abs(Math.sin(i * 53.7)) * 0.04)}
           color={'#d4d4d4'}
+          opacity={0.45}
         />
       ))}
 
