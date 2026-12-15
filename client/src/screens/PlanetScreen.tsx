@@ -5,7 +5,7 @@ import {
   Canvas,
   Circle,
   LinearGradient,
-  Line,
+
   Rect,
   vec,
   Blur,
@@ -311,14 +311,6 @@ export default function PlanetScreen() {
             colors={[colors.skyPurple, colors.skyDark]}
           />
         </Rect>
-
-        {/* Orbit line connecting the two dots */}
-        <Line
-          p1={vec(ORBIT_L_X, ORBIT_L_Y)}
-          p2={vec(ORBIT_R_X, ORBIT_R_Y)}
-          strokeWidth={1.5}
-          color="rgba(200, 180, 255, 0.4)"
-        />
 
         {/* Planet drawn directly in this Canvas — no separate opaque Canvas */}
         <PlanetSkiaElements

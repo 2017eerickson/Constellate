@@ -106,19 +106,6 @@ export default function SettingsScreen() {
         </View>
       </Card>
 
-      {__DEV__ && (
-        <>
-          <SectionHeader title="Developer Tools" />
-          <Card>
-            <ActionButton
-              variant="secondary"
-              onPress={() => navigation.navigate('SkinPreview')}
-              text="Skin Preview Gallery"
-            />
-          </Card>
-        </>
-      )}
-
       <ActionButton
         variant="secondary"
         onPress={handleSignOut}

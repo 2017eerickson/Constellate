@@ -196,6 +196,57 @@ export function PlanetSkiaElements({ cx, cy, radius, partnershipId, loadout }: P
         />
       ))}
 
+      {/* Back tilted rings (Atom Orbits — behind planet) */}
+      {accessoryType === 'double_rings' && rings.filter((r) => !!r.tilt_deg).map((ring, i) => {
+        const tiltRad = ((ring.tilt_deg ?? 0) * Math.PI) / 180;
+        const rw = radius * ring.w_scale;
+        const rh = radius * ring.h_scale;
+        const rx = cx - rw / 2;
+        const ry = cy + radius * ring.y_offset - rh / 2;
+        const strokeWidth = radius * (ring.stroke_scale ?? 0.02);
+        return (
+          <Group key={`ring-tilt-back-${i}`} transform={[{ rotate: tiltRad }]} origin={vec(cx, cy)}>
+            <Oval
+              x={rx}
+              y={ry}
+              width={rw}
+              height={rh}
+              opacity={ring.opacity}
+              color={ring.color}
+              style="stroke"
+              strokeWidth={strokeWidth}
+            />
+            {ring.beads?.map((bead, j) => {
+              const beadRad = (bead.angle_deg * Math.PI) / 180;
+              const bx = cx + (rw / 2) * Math.cos(beadRad);
+              const by = cy + radius * ring.y_offset + (rh / 2) * Math.sin(beadRad);
+              return (
+                <Circle
+                  key={`bead-back-${i}-${j}`}
+                  cx={bx}
+                  cy={by}
+                  r={radius * bead.size_scale}
+                  color={bead.color}
+                  opacity={ring.opacity}
+                />
+              );
+            })}
+          </Group>
+        );
+      })}
+
+      {/* Back asteroid belt (behind planet) */}
+      {accessoryType === 'asteroid_belt' && generateAsteroidPositions(24, 1.35, partnershipId).map((a, i) => (
+        <Circle
+          key={`ast-back-${i}`}
+          cx={cx + Math.cos(a.angle) * radius * 1.35}
+          cy={cy + Math.sin(a.angle) * radius * 1.35 * 0.3}
+          r={radius * (0.03 + Math.abs(Math.sin(i * 53.7)) * 0.04)}
+          color={'#d4d4d4'}
+          opacity={0.45}
+        />
+      ))}
+
       <Circle cx={cx} cy={cy} r={radius}>
         <LinearGradient
           start={vec(cx - radius, cy - radius)}
@@ -260,7 +311,7 @@ export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout
               y={ry}
               width={rw}
               height={rh}
-              opacity={ring.opacity}
+              opacity={ring.opacity * 0.4}
               color={ring.color}
               style="stroke"
               strokeWidth={strokeWidth}
@@ -276,7 +327,7 @@ export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout
                   cy={by}
                   r={radius * bead.size_scale}
                   color={bead.color}
-                  opacity={ring.opacity}
+                  opacity={ring.opacity * 0.4}
                 />
               );
             })}
@@ -291,7 +342,7 @@ export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout
           cy={cy + Math.sin(a.angle) * radius * 1.35 * 0.3}
           r={radius * (0.03 + Math.abs(Math.sin(i * 53.7)) * 0.04)}
           color={'#d4d4d4'}
-          opacity={0.45}
+          opacity={0.24}
         />
       ))}
 
