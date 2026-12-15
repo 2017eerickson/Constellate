@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Dimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components';
+import { Canvas, vec } from '@shopify/react-native-skia';
 import PlanetView from '../components/PlanetView';
 import { colors } from '../styles/colors';
 import { moderateScale } from '../styles/scale';
@@ -9,6 +10,10 @@ import rawSkins from '../data/skins_drop01.json';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const PREVIEW_RADIUS = SCREEN_W * 0.2;
+const ORBIT_RADIUS = PREVIEW_RADIUS + moderateScale(40);
+const ORBIT_DOT_SIZE = moderateScale(14);
+const COS45 = Math.cos(Math.PI / 4);
+const SIN45 = Math.sin(Math.PI / 4);
 
 const SLOT_TABS: { key: SkinSlot; label: string }[] = [
   { key: 'base_color', label: 'Color' },
@@ -49,7 +54,28 @@ export default function SkinPreviewScreen() {
     <View style={styles.container}>
       {/* Planet preview */}
       <View style={styles.previewArea} pointerEvents="none">
-        <PlanetView partnershipId={0} loadout={loadout} radius={PREVIEW_RADIUS} />
+        <View style={styles.previewContainer}>
+          <PlanetView partnershipId={0} loadout={loadout} radius={PREVIEW_RADIUS} />
+          {/* Stars */}
+          <View
+            style={[
+              styles.orbitDot,
+              {
+                left: SCREEN_W * 0.5 - ORBIT_RADIUS * COS45 - ORBIT_DOT_SIZE / 2,
+                top: SCREEN_W * 0.275 - ORBIT_RADIUS * SIN45 - ORBIT_DOT_SIZE / 2,
+              },
+            ]}
+          />
+          <View
+            style={[
+              styles.orbitDot,
+              {
+                left: SCREEN_W * 0.5 + ORBIT_RADIUS * COS45 - ORBIT_DOT_SIZE / 2,
+                top: SCREEN_W * 0.275 + ORBIT_RADIUS * SIN45 - ORBIT_DOT_SIZE / 2,
+              },
+            ]}
+          />
+        </View>
       </View>
 
       {/* Slot tabs */}
@@ -101,6 +127,19 @@ const styles = StyleSheet.create({
     paddingTop: moderateScale(80),
     paddingBottom: moderateScale(8),
     minHeight: SCREEN_W * 0.55,
+  },
+  previewContainer: {
+    width: SCREEN_W,
+    height: SCREEN_W * 0.55,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  orbitDot: {
+    position: 'absolute',
+    width: ORBIT_DOT_SIZE,
+    height: ORBIT_DOT_SIZE,
+    borderRadius: ORBIT_DOT_SIZE / 2,
+    backgroundColor: '#FFD700',
   },
   tabRow: {
     flexDirection: 'row',

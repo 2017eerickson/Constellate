@@ -330,8 +330,8 @@
           "w_scale": 3.24,
           "h_scale": 0.55,
           "y_offset": 0.0,
-          "opacity": 0.75,
-          "color": "rgba(255, 255, 255, 0.75)",
+          "opacity": 0.45,
+          "color": "rgba(255, 255, 255, 0.54)",
           "tilt_deg": 24,
           "stroke_scale": 0.022,
           "beads": [{ "angle_deg": 30, "size_scale": 0.06, "color": "#ffffff" }]
@@ -340,8 +340,8 @@
           "w_scale": 3.24,
           "h_scale": 0.55,
           "y_offset": 0.0,
-          "opacity": 0.75,
-          "color": "rgba(255, 255, 255, 0.75)",
+          "opacity": 0.45,
+          "color": "rgba(255, 255, 255, 0.54)",
           "tilt_deg": -24,
           "stroke_scale": 0.022,
           "beads": [{ "angle_deg": 215, "size_scale": 0.06, "color": "#ffffff" }]
@@ -384,7 +384,7 @@
       "type": "asteroid_belt",
       "dot_count": 24,
       "orbit_radius_scale": 1.35,
-      "color": "rgba(190, 185, 205, 0.75)"
+      "color": "rgba(190, 185, 205, 0.45)"
     },
     "sort_order": 5,
     "is_active": true,

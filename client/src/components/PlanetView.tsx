@@ -291,6 +291,7 @@ export function PlanetAccessoryElements({ cx, cy, radius, partnershipId, loadout
           cy={cy + Math.sin(a.angle) * radius * 1.35 * 0.3}
           r={radius * (0.03 + Math.abs(Math.sin(i * 53.7)) * 0.04)}
           color={'#d4d4d4'}
+          opacity={0.45}
         />
       ))}
 
