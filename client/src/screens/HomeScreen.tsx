@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -96,8 +96,13 @@ export default function HomeScreen() {
         await connectCalendar(authCode);
         setCalendarConnected(true);
       }
-    } catch {
-      // User cancelled or error
+    } catch (error: any) {
+      if (error?.response?.status === 409) {
+        Alert.alert(
+          'Already Connected',
+          'This Google account is already connected to another Constellate account. Please use a different Google account.',
+        );
+      }
     } finally {
       setConnecting(false);
     }

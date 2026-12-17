@@ -77,6 +77,37 @@ class ConnectCalendarView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        google_sub = tokens.get('google_sub')
+        google_email = tokens.get('google_email')
+
+        if not google_sub:
+            return Response(
+                {'error': 'Could not identify the Google account. Please try again.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Prevent two Constellate users from connecting the same Google account
+        # Check by google_sub (populated for post-migration connections)
+        conflict = GoogleCalendarConnection.objects.filter(
+            google_sub=google_sub,
+        ).exclude(user=request.user).exists()
+
+        # Also check by primary calendar ID (handles pre-migration connections
+        # where google_sub is null — the primary calendar ID is always the email)
+        if not conflict and google_email:
+            conflict = CalendarVisibility.objects.filter(
+                google_calendar_id=google_email,
+            ).exclude(user=request.user).exists()
+
+        if conflict:
+            return Response(
+                {
+                    'error': 'This Google account is already connected to another Constellate account.',
+                    'code': 'calendar_already_connected',
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
         expiry = datetime.now(timezone.utc) + timedelta(seconds=tokens['expires_in'])
 
         connection, _ = GoogleCalendarConnection.objects.update_or_create(
@@ -86,6 +117,8 @@ class ConnectCalendarView(APIView):
                 'google_access_token': tokens['access_token'],
                 'access_token_expiry': expiry,
                 'is_connected': True,
+                'google_sub': google_sub,
+                'google_email': google_email,
             },
         )
 

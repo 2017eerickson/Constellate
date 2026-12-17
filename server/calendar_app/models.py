@@ -11,6 +11,8 @@ class GoogleCalendarConnection(models.Model):
     google_refresh_token = models.TextField()
     google_access_token = models.TextField(blank=True, default='')
     access_token_expiry = models.DateTimeField(null=True, blank=True)
+    google_sub = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    google_email = models.EmailField(null=True, blank=True)
     is_connected = models.BooleanField(default=True)
     connected_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

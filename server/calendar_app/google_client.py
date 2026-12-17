@@ -6,6 +6,7 @@ from django.conf import settings
 from django.core.cache import cache
 from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request as GoogleAuthRequest
+from google.oauth2 import id_token as google_id_token
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 
@@ -43,10 +44,31 @@ def exchange_auth_code(server_auth_code):
         )
 
     data = response.json()
+
+    # Decode the id_token to identify which Google account authorized
+    google_sub = None
+    google_email = None
+    raw_id_token = data.get('id_token', '')
+    if raw_id_token:
+        try:
+            payload = google_id_token.verify_oauth2_token(
+                raw_id_token,
+                GoogleAuthRequest(),
+                settings.GOOGLE_OAUTH_CLIENT_ID,
+            )
+            google_sub = payload.get('sub')
+            google_email = payload.get('email')
+        except ValueError:
+            raise CalendarConnectionError(
+                'Could not verify Google account identity.'
+            )
+
     return {
         'access_token': data['access_token'],
         'refresh_token': data.get('refresh_token', ''),
         'expires_in': data.get('expires_in', 3600),
+        'google_sub': google_sub,
+        'google_email': google_email,
     }
 
 
