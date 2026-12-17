@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -33,6 +35,92 @@ interface InviteOverlayProps {
 
 type Tab = 'send' | 'received';
 
+const WHEEL_ITEM_HEIGHT = scale(36);
+const WHEEL_VISIBLE_ITEMS = 3;
+const WHEEL_HEIGHT = WHEEL_ITEM_HEIGHT * WHEEL_VISIBLE_ITEMS;
+
+function WheelColumn<T extends string | number>({
+  items,
+  selected,
+  onSelect,
+  formatLabel,
+  width,
+}: {
+  items: T[];
+  selected: T;
+  onSelect: (val: T) => void;
+  formatLabel?: (val: T) => string;
+  width: number;
+}) {
+  const scrollRef = React.useRef<ScrollView>(null);
+  const selectedIdx = items.indexOf(selected);
+
+  React.useEffect(() => {
+    const idx = items.indexOf(selected);
+    if (idx >= 0 && scrollRef.current) {
+      scrollRef.current.scrollTo({ y: idx * WHEEL_ITEM_HEIGHT, animated: false });
+    }
+  }, []);
+
+  const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    const idx = Math.round(y / WHEEL_ITEM_HEIGHT);
+    const clamped = Math.max(0, Math.min(idx, items.length - 1));
+    onSelect(items[clamped]);
+  };
+
+  return (
+    <View style={{ height: WHEEL_HEIGHT, width, overflow: 'hidden' }}>
+      <View pointerEvents="none" style={wheelStyles.highlight} />
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={WHEEL_ITEM_HEIGHT}
+        decelerationRate="fast"
+        contentContainerStyle={{ paddingVertical: WHEEL_ITEM_HEIGHT }}
+        onMomentumScrollEnd={handleScrollEnd}
+        onScrollEndDrag={handleScrollEnd}
+      >
+        {items.map((item, i) => (
+          <View key={String(item)} style={{ height: WHEEL_ITEM_HEIGHT, justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={[
+              wheelStyles.itemText,
+              items.indexOf(selected) === i && wheelStyles.itemTextSelected,
+            ]}>
+              {formatLabel ? formatLabel(item) : String(item)}
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const wheelStyles = StyleSheet.create({
+  highlight: {
+    position: 'absolute',
+    top: WHEEL_ITEM_HEIGHT,
+    left: 0,
+    right: 0,
+    height: WHEEL_ITEM_HEIGHT,
+    backgroundColor: 'rgba(124, 77, 255, 0.15)',
+    borderRadius: scale(6),
+    zIndex: 1,
+  },
+  itemText: {
+    fontSize: moderateScale(14),
+    color: 'rgba(255,255,255,0.35)',
+  },
+  itemTextSelected: {
+    color: '#fff',
+    fontWeight: 'bold',
+  },
+});
+
+const HOURS: number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const MINUTES: number[] = [0, 15, 30, 45];
+const PERIODS: ('AM' | 'PM')[] = ['AM', 'PM'];
+
 export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOverlayProps) {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>('send');
@@ -43,8 +131,12 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState('');
-  const [startTime, setStartTime] = useState('');
-  const [endTime, setEndTime] = useState('');
+  const [startHour, setStartHour] = useState(12);
+  const [startMinute, setStartMinute] = useState(0);
+  const [startPeriod, setStartPeriod] = useState<'AM' | 'PM'>('PM');
+  const [endHour, setEndHour] = useState(1);
+  const [endMinute, setEndMinute] = useState(0);
+  const [endPeriod, setEndPeriod] = useState<'AM' | 'PM'>('PM');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
@@ -108,30 +200,11 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
     return `${yyyy}-${mm}-${dd}`;
   }
 
-  function formatTimeInput(raw: string): string {
-    const cleaned = raw.replace(/[^0-9aApPmM:\s]/g, '');
-    const match = cleaned.match(/^(\d{1,2}):?(\d{0,2})\s*(am|pm|AM|PM|a|p|A|P)?/);
-    if (!match) return cleaned;
-    let hours = match[1];
-    let minutes = match[2] || '';
-    let period = (match[3] || '').toUpperCase();
-    if (period === 'A') period = 'AM';
-    if (period === 'P') period = 'PM';
-    if (!period) return cleaned;
-    if (!minutes) minutes = '00';
-    minutes = minutes.padEnd(2, '0');
-    return `${hours}:${minutes} ${period}`;
-  }
-
-  function parseTime(input: string): string {
-    const match = input.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-    if (!match) return '';
-    let hours = parseInt(match[1], 10);
-    const minutes = match[2];
-    const period = match[3].toUpperCase();
-    if (period === 'PM' && hours !== 12) hours += 12;
-    if (period === 'AM' && hours === 12) hours = 0;
-    return `${hours.toString().padStart(2, '0')}:${minutes}`;
+  function to24Hour(hour: number, minute: number, period: 'AM' | 'PM'): string {
+    let h = hour;
+    if (period === 'PM' && h !== 12) h += 12;
+    if (period === 'AM' && h === 12) h = 0;
+    return `${h.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
   }
 
   async function handleSend() {
@@ -139,14 +212,10 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
     if (selectedPartnershipIds.length === 0) { setError('Select at least one partner.'); return; }
     if (!title) { setError('Title is required.'); return; }
     if (!date) { setError('Date is required.'); return; }
-    if (!startTime) { setError('Start time is required.'); return; }
-    if (!endTime) { setError('End time is required.'); return; }
     const isoDate = parseDate(date);
     if (!isoDate) { setError('Invalid date. Use MM-DD-YYYY.'); return; }
-    const isoStart = parseTime(startTime);
-    if (!isoStart) { setError('Invalid start time. Use H:MM AM/PM.'); return; }
-    const isoEnd = parseTime(endTime);
-    if (!isoEnd) { setError('Invalid end time. Use H:MM AM/PM.'); return; }
+    const isoStart = to24Hour(startHour, startMinute, startPeriod);
+    const isoEnd = to24Hour(endHour, endMinute, endPeriod);
     const eventDate = new Date(`${isoDate}T${isoStart}:00`);
     if (eventDate < new Date()) { setError('Date and time cannot be in the past.'); return; }
 
@@ -164,8 +233,12 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
       setTitle('');
       setDescription('');
       setDate('');
-      setStartTime('');
-      setEndTime('');
+      setStartHour(12);
+      setStartMinute(0);
+      setStartPeriod('PM');
+      setEndHour(1);
+      setEndMinute(0);
+      setEndPeriod('PM');
       setTimeout(() => setSent(false), 2000);
       onRefresh?.();
       fetchAllInvites();
@@ -331,25 +404,21 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
                 <View style={styles.timeRow}>
                   <View style={styles.timeField}>
                     <Text style={styles.fieldLabel}>Start</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={startTime}
-                      onChangeText={setStartTime}
-                      onBlur={() => setStartTime(formatTimeInput(startTime))}
-                      placeholder="2:00 PM"
-                      placeholderTextColor="rgba(255,255,255,0.3)"
-                    />
+                    <View style={styles.wheelRow}>
+                      <WheelColumn items={HOURS} selected={startHour} onSelect={setStartHour} width={scale(36)} />
+                      <Text style={styles.wheelColon}>:</Text>
+                      <WheelColumn items={MINUTES} selected={startMinute} onSelect={setStartMinute} formatLabel={(m) => String(m).padStart(2, '0')} width={scale(36)} />
+                      <WheelColumn items={PERIODS} selected={startPeriod} onSelect={setStartPeriod} width={scale(36)} />
+                    </View>
                   </View>
                   <View style={styles.timeField}>
                     <Text style={styles.fieldLabel}>End</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={endTime}
-                      onChangeText={setEndTime}
-                      onBlur={() => setEndTime(formatTimeInput(endTime))}
-                      placeholder="4:00 PM"
-                      placeholderTextColor="rgba(255,255,255,0.3)"
-                    />
+                    <View style={styles.wheelRow}>
+                      <WheelColumn items={HOURS} selected={endHour} onSelect={setEndHour} width={scale(36)} />
+                      <Text style={styles.wheelColon}>:</Text>
+                      <WheelColumn items={MINUTES} selected={endMinute} onSelect={setEndMinute} formatLabel={(m) => String(m).padStart(2, '0')} width={scale(36)} />
+                      <WheelColumn items={PERIODS} selected={endPeriod} onSelect={setEndPeriod} width={scale(36)} />
+                    </View>
                   </View>
                 </View>
 
@@ -560,6 +629,19 @@ const styles = StyleSheet.create({
   },
   timeField: {
     flex: 1,
+  },
+  wheelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: scale(8),
+    paddingHorizontal: scale(4),
+  },
+  wheelColon: {
+    color: '#fff',
+    fontSize: moderateScale(16),
+    fontWeight: 'bold',
+    marginHorizontal: scale(2),
   },
   partnerScroll: {
     marginBottom: scale(4),
