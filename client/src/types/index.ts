@@ -134,6 +134,7 @@ export interface EventInvite {
   end_time: string;
   status: 'pending' | 'accepted' | 'declined';
   created_at: string;
+  other_recipients: string[];
 }
 
 export type SkinSlot = 'base_color' | 'surface_texture' | 'atmosphere' | 'celestial_accessory';

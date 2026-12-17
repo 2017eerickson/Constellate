@@ -37,15 +37,25 @@ class PartnerEventsSerializer(serializers.Serializer):
 class EventInviteSerializer(serializers.ModelSerializer):
     sender_name = serializers.CharField(source='sender.first_name', read_only=True)
     recipient_name = serializers.CharField(source='recipient.first_name', read_only=True)
+    other_recipients = serializers.SerializerMethodField()
 
     class Meta:
         model = EventInvite
         fields = [
             'id', 'sender', 'sender_name', 'recipient', 'recipient_name',
             'partnership', 'title', 'description', 'start_time', 'end_time',
-            'status', 'created_at',
+            'status', 'created_at', 'other_recipients',
         ]
         read_only_fields = ['id', 'sender', 'sender_name', 'recipient_name', 'status', 'created_at']
+
+    def get_other_recipients(self, obj):
+        siblings = EventInvite.objects.filter(
+            sender=obj.sender,
+            title=obj.title,
+            start_time=obj.start_time,
+            end_time=obj.end_time,
+        ).exclude(pk=obj.pk).select_related('recipient')
+        return [invite.recipient.first_name for invite in siblings]
 
 
 class CreateInviteSerializer(serializers.Serializer):

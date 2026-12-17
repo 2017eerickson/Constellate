@@ -61,8 +61,7 @@ export default function HomeScreen() {
     }, []),
   );
 
-  // Fetch events when week changes or calendar connects
-  useEffect(() => {
+  function refreshEvents() {
     if (!calendarConnected) {
       setLoading(false);
       return;
@@ -82,6 +81,11 @@ export default function HomeScreen() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+  }
+
+  // Fetch events when week changes or calendar connects
+  useEffect(() => {
+    refreshEvents();
   }, [weekStart, calendarConnected]);
 
   async function handleConnectCalendar() {
@@ -194,7 +198,7 @@ export default function HomeScreen() {
                 style={styles.calendarSettingsBtn}
               >
                 <MaterialCommunityIcons
-                  name="calendar-cog"
+                  name="calendar-edit"
                   size={scale(20)}
                   color="rgba(255,255,255,0.5)"
                 />
@@ -219,7 +223,7 @@ export default function HomeScreen() {
             />
 
             {selectedDate && (
-              <CalendarDayDetail date={selectedDate} events={dayEvents} />
+              <CalendarDayDetail date={selectedDate} events={dayEvents} onRefresh={refreshEvents} />
             )}
 
             <View style={styles.inviteButtonWrapper}>
@@ -281,6 +285,7 @@ export default function HomeScreen() {
             .then((invites) => setHasPendingInvites(invites.length > 0))
             .catch(() => {});
         }}
+        onRefresh={refreshEvents}
       />
     </View>
   );
