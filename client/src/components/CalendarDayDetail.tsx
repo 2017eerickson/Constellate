@@ -104,7 +104,7 @@ export default function CalendarDayDetail({ date, events, onRefresh }: CalendarD
                   {item.event.title}
                 </Text>
                 <Text style={styles.partnerName}>{item.partnerName}</Text>
-                {expanded.has(key) && item.attendees && item.attendees.length > 0 && (
+                {item.attendees && item.attendees.length > 0 && (
                   <Text style={styles.partnerName}>
                     Attending: {item.attendees.join(', ')}
                   </Text>

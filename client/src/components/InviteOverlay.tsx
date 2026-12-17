@@ -47,6 +47,7 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
   const [endTime, setEndTime] = useState('');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
 
   // Received tab state
   const [invites, setInvites] = useState<EventInvite[]>([]);
@@ -134,12 +135,20 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
   }
 
   async function handleSend() {
-    if (selectedPartnershipIds.length === 0 || !title || !date || !startTime || !endTime) return;
-
+    setError('');
+    if (selectedPartnershipIds.length === 0) { setError('Select at least one partner.'); return; }
+    if (!title) { setError('Title is required.'); return; }
+    if (!date) { setError('Date is required.'); return; }
+    if (!startTime) { setError('Start time is required.'); return; }
+    if (!endTime) { setError('End time is required.'); return; }
     const isoDate = parseDate(date);
+    if (!isoDate) { setError('Invalid date. Use MM-DD-YYYY.'); return; }
     const isoStart = parseTime(startTime);
+    if (!isoStart) { setError('Invalid start time. Use H:MM AM/PM.'); return; }
     const isoEnd = parseTime(endTime);
-    if (!isoDate || !isoStart || !isoEnd) return;
+    if (!isoEnd) { setError('Invalid end time. Use H:MM AM/PM.'); return; }
+    const eventDate = new Date(`${isoDate}T${isoStart}:00`);
+    if (eventDate < new Date()) { setError('Date and time cannot be in the past.'); return; }
 
     setSending(true);
     try {
@@ -151,6 +160,7 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
         end_time: `${isoDate}T${isoEnd}:00Z`,
       });
       setSent(true);
+      setError('');
       setTitle('');
       setDescription('');
       setDate('');
@@ -159,8 +169,19 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
       setTimeout(() => setSent(false), 2000);
       onRefresh?.();
       fetchAllInvites();
-    } catch {
-      // Error sending
+    } catch (err: any) {
+      const data = err?.response?.data;
+      let msg = 'Failed to send invite. Make sure your calendar is connected.';
+      if (data?.error) {
+        msg = data.error;
+      } else if (data && typeof data === 'object') {
+        const firstKey = Object.keys(data)[0];
+        if (firstKey) {
+          const val = Array.isArray(data[firstKey]) ? data[firstKey][0] : data[firstKey];
+          msg = `${firstKey}: ${val}`;
+        }
+      }
+      setError(msg);
     } finally {
       setSending(false);
     }
@@ -332,12 +353,13 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
                   </View>
                 </View>
 
+                {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
                 <ActionButton
                   onPress={handleSend}
                   text={sent ? 'Sent!' : 'Send Invite'}
                   loading={sending}
                   loadingText="Sending..."
-                  disabled={selectedPartnershipIds.length === 0 || !title || !date || !startTime || !endTime}
                   style={styles.sendButton}
                 />
 
@@ -563,6 +585,12 @@ const styles = StyleSheet.create({
   },
   sendButton: {
     marginTop: scale(20),
+  },
+  errorText: {
+    color: '#ff6b6b',
+    fontSize: moderateScale(12),
+    textAlign: 'center' as const,
+    marginBottom: scale(8),
   },
   sectionRow: {
     flexDirection: 'row',

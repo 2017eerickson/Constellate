@@ -349,6 +349,22 @@ class EventInviteListCreateView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+        # Check sender has calendar connected
+        if not GoogleCalendarConnection.objects.filter(user=request.user, is_connected=True).exists():
+            return Response(
+                {'error': 'You need to connect your calendar before sending invites.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Check all recipients have calendars connected
+        for partnership in partnerships:
+            recipient = _get_partner_user(partnership, request.user)
+            if not GoogleCalendarConnection.objects.filter(user=recipient, is_connected=True).exists():
+                return Response(
+                    {'error': f"{recipient.first_name}'s calendar is not connected."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
         invites = []
         with transaction.atomic():
             for partnership in partnerships:
