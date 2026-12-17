@@ -133,11 +133,6 @@ def get_events(user, calendar_ids, time_min, time_max):
     Returns:
         list of dicts: [{"id", "title", "start", "end", "is_all_day", "calendar_name"}, ...]
     """
-    key = _cache_key(user.id, time_min, time_max)
-    cached = cache.get(key)
-    if cached is not None:
-        return cached
-
     service = get_calendar_service(user)
     events = []
 
@@ -169,7 +164,6 @@ def get_events(user, calendar_ids, time_min, time_max):
                 'calendar_name': cal_name,
             })
 
-    cache.set(key, events, CACHE_TTL)
     return events
 
 
@@ -183,14 +177,14 @@ def invalidate_user_cache(user_id):
     pass
 
 
-def create_event_with_attendees(user, event_data, attendee_emails):
+def create_event(user, event_data, attendee_emails=None):
     """
-    Create an event on the user's primary calendar with one or more attendees.
+    Create an event on the user's primary calendar, optionally with attendees.
 
     Args:
         user: User instance
         event_data: dict with 'title', 'description', 'start_time', 'end_time'
-        attendee_emails: list of email strings
+        attendee_emails: optional list of email strings
 
     Returns:
         The created Google Calendar event dict
@@ -208,13 +202,15 @@ def create_event_with_attendees(user, event_data, attendee_emails):
             'dateTime': event_data['end_time'],
             'timeZone': 'UTC',
         },
-        'attendees': [{'email': email} for email in attendee_emails],
     }
+
+    if attendee_emails:
+        body['attendees'] = [{'email': email} for email in attendee_emails]
 
     return service.events().insert(
         calendarId='primary',
         body=body,
-        sendUpdates='all',
+        sendUpdates='all' if attendee_emails else 'none',
     ).execute()
 
 

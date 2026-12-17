@@ -16,6 +16,7 @@ import { moderateScale, scale } from '../styles/scale';
 import { EventInvite, Partnership } from '../types';
 import { getPartnerships } from '../services/partnerships';
 import {
+  clearInviteHistory,
   getAcceptedInvites,
   getEventInvites,
   getSentInvites,
@@ -342,7 +343,12 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
 
                 {sentInvites.length > 0 && (
                   <>
-                    <Text style={styles.sectionLabel}>Sent Invites</Text>
+                    <View style={styles.sectionRow}>
+                      <Text style={styles.sectionLabel}>Sent Invites</Text>
+                      <TouchableOpacity onPress={async () => { await clearInviteHistory('sent'); fetchAllInvites(); }}>
+                        <Text style={styles.clearText}>Clear</Text>
+                      </TouchableOpacity>
+                    </View>
                     {sentInvites.map((invite) => (
                       <View key={invite.id} style={styles.inviteCard}>
                         <Text style={styles.inviteTitle}>{invite.title}</Text>
@@ -414,7 +420,12 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
 
                 {acceptedInvites.length > 0 && (
                   <>
-                    <Text style={styles.sectionLabel}>Accepted</Text>
+                    <View style={styles.sectionRow}>
+                      <Text style={styles.sectionLabel}>Accepted</Text>
+                      <TouchableOpacity onPress={async () => { await clearInviteHistory('accepted'); fetchAllInvites(); }}>
+                        <Text style={styles.clearText}>Clear</Text>
+                      </TouchableOpacity>
+                    </View>
                     {acceptedInvites.map((invite) => (
                       <View key={invite.id} style={styles.inviteCard}>
                         <Text style={styles.inviteTitle}>{invite.title}</Text>
@@ -546,12 +557,21 @@ const styles = StyleSheet.create({
   sendButton: {
     marginTop: scale(20),
   },
+  sectionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: scale(24),
+    marginBottom: scale(10),
+  },
   sectionLabel: {
     color: 'rgba(255,255,255,0.6)',
     fontSize: moderateScale(13),
     fontWeight: '600',
-    marginTop: scale(24),
-    marginBottom: scale(10),
+  },
+  clearText: {
+    color: colors.error,
+    fontSize: moderateScale(13),
   },
   inviteStatus: {
     color: 'rgba(255,255,255,0.4)',
