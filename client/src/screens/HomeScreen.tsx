@@ -20,7 +20,7 @@ import CalendarSettingsOverlay from '../components/CalendarSettingsOverlay';
 import InviteOverlay from '../components/InviteOverlay';
 import { scale, moderateScale, verticalScale } from '../styles/scale';
 import { colors } from '../styles/colors';
-import { getCalendarStatus, getSharedEvents } from '../services/calendar';
+import { getCalendarStatus, getSharedEvents, getEventInvites } from '../services/calendar';
 import { requestCalendarAccess } from '../services/auth';
 import { connectCalendar } from '../services/calendar';
 import { getPartnerships } from '../services/partnerships';
@@ -47,18 +47,21 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [showCalendarSettings, setShowCalendarSettings] = useState(false);
   const [showInviteOverlay, setShowInviteOverlay] = useState(false);
+  const [hasPendingInvites, setHasPendingInvites] = useState(false);
 
-  // Check calendar connection status on focus
+  // Check calendar connection status and pending invites on focus
   useFocusEffect(
     useCallback(() => {
       getCalendarStatus()
         .then((res) => setCalendarConnected(res.connected))
         .catch(() => {});
+      getEventInvites()
+        .then((invites) => setHasPendingInvites(invites.length > 0))
+        .catch(() => {});
     }, []),
   );
 
-  // Fetch events when week changes or calendar connects
-  useEffect(() => {
+  function refreshEvents() {
     if (!calendarConnected) {
       setLoading(false);
       return;
@@ -78,6 +81,11 @@ export default function HomeScreen() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+  }
+
+  // Fetch events when week changes or calendar connects
+  useEffect(() => {
+    refreshEvents();
   }, [weekStart, calendarConnected]);
 
   async function handleConnectCalendar() {
@@ -190,7 +198,7 @@ export default function HomeScreen() {
                 style={styles.calendarSettingsBtn}
               >
                 <MaterialCommunityIcons
-                  name="calendar-cog"
+                  name="calendar-edit"
                   size={scale(20)}
                   color="rgba(255,255,255,0.5)"
                 />
@@ -215,20 +223,23 @@ export default function HomeScreen() {
             />
 
             {selectedDate && (
-              <CalendarDayDetail date={selectedDate} events={dayEvents} />
+              <CalendarDayDetail date={selectedDate} events={dayEvents} onRefresh={refreshEvents} />
             )}
 
-            <TouchableOpacity
-              style={styles.inviteButton}
-              onPress={() => setShowInviteOverlay(true)}
-            >
-              <MaterialCommunityIcons
-                name="calendar-plus"
-                size={scale(18)}
-                color={colors.white}
-              />
-              <Text style={styles.inviteButtonText}>Invite</Text>
-            </TouchableOpacity>
+            <View style={styles.inviteButtonWrapper}>
+              <TouchableOpacity
+                style={styles.inviteButton}
+                onPress={() => setShowInviteOverlay(true)}
+              >
+                <MaterialCommunityIcons
+                  name="calendar-plus"
+                  size={scale(18)}
+                  color={colors.white}
+                />
+                <Text style={styles.inviteButtonText}>Invite</Text>
+              </TouchableOpacity>
+              {hasPendingInvites && <View style={styles.inviteActivityDot} />}
+            </View>
           </View>
         )}
 
@@ -268,7 +279,13 @@ export default function HomeScreen() {
 
       <InviteOverlay
         visible={showInviteOverlay}
-        onClose={() => setShowInviteOverlay(false)}
+        onClose={() => {
+          setShowInviteOverlay(false);
+          getEventInvites()
+            .then((invites) => setHasPendingInvites(invites.length > 0))
+            .catch(() => {});
+        }}
+        onRefresh={refreshEvents}
       />
     </View>
   );
@@ -327,17 +344,34 @@ const styles = StyleSheet.create({
   calendarSettingsBtn: {
     padding: scale(4),
   },
+  inviteButtonWrapper: {
+    position: 'relative',
+    marginTop: scale(16),
+    marginHorizontal: scale(20),
+  },
   inviteButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: scale(6),
-    marginTop: scale(16),
-    marginHorizontal: scale(20),
     paddingVertical: scale(10),
     borderRadius: scale(8),
     borderWidth: 1,
     borderColor: colors.soulmateAccent,
+  },
+  inviteActivityDot: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    width: scale(12),
+    height: scale(12),
+    borderRadius: scale(6),
+    backgroundColor: colors.error,
+    shadowColor: colors.error,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.9,
+    shadowRadius: 8,
+    elevation: 10,
   },
   inviteButtonText: {
     color: colors.white,

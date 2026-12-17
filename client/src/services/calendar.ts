@@ -14,8 +14,8 @@ export async function disconnectCalendar(): Promise<void> {
   await apiClient.post('/calendar/disconnect/');
 }
 
-export async function getCalendarStatus(): Promise<{ connected: boolean }> {
-  const { data } = await apiClient.get<{ connected: boolean }>('/calendar/status/');
+export async function getCalendarStatus(): Promise<{ connected: boolean; email: string | null }> {
+  const { data } = await apiClient.get<{ connected: boolean; email: string | null }>('/calendar/status/');
   return data;
 }
 
@@ -46,19 +46,40 @@ export async function getSharedEvents(
 }
 
 export async function sendEventInvite(invite: {
-  partnership_id: number;
+  partnership_ids: number[];
   title: string;
   description?: string;
   start_time: string;
   end_time: string;
-}): Promise<EventInvite> {
-  const { data } = await apiClient.post<EventInvite>('/calendar/invites/', invite);
+}): Promise<EventInvite[]> {
+  const { data } = await apiClient.post<EventInvite[]>('/calendar/invites/', invite);
   return data;
 }
 
 export async function getEventInvites(): Promise<EventInvite[]> {
   const { data } = await apiClient.get<EventInvite[]>('/calendar/invites/');
   return data;
+}
+
+export async function getSentInvites(): Promise<EventInvite[]> {
+  const { data } = await apiClient.get<EventInvite[]>('/calendar/invites/', {
+    params: { type: 'sent' },
+  });
+  return data;
+}
+
+export async function getAcceptedInvites(): Promise<EventInvite[]> {
+  const { data } = await apiClient.get<EventInvite[]>('/calendar/invites/', {
+    params: { type: 'accepted' },
+  });
+  return data;
+}
+
+export async function deleteCalendarEvent(
+  calendarId: string,
+  eventId: string,
+): Promise<void> {
+  await apiClient.delete(`/calendar/events/delete/${encodeURIComponent(calendarId)}/${encodeURIComponent(eventId)}/`);
 }
 
 export async function respondToInvite(

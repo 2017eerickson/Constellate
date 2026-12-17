@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppText as Text } from '../components';
 import { scale, moderateScale } from '../styles/scale';
 import { CalendarEvent } from '../types';
+import { deleteCalendarEvent } from '../services/calendar';
 
 interface DayEvent {
   event: CalendarEvent;
@@ -13,6 +15,7 @@ interface DayEvent {
 interface CalendarDayDetailProps {
   date: string; // YYYY-MM-DD
   events: DayEvent[];
+  onRefresh?: () => void;
 }
 
 function formatDayHeader(dateStr: string): string {
@@ -36,7 +39,7 @@ function formatTime(isoString: string, isAllDay: boolean): string {
   return `${h}:${m} ${ampm}`;
 }
 
-export default function CalendarDayDetail({ date, events }: CalendarDayDetailProps) {
+export default function CalendarDayDetail({ date, events, onRefresh }: CalendarDayDetailProps) {
   const sorted = [...events].sort((a, b) => {
     if (a.event.is_all_day && !b.event.is_all_day) return -1;
     if (!a.event.is_all_day && b.event.is_all_day) return 1;
@@ -53,6 +56,24 @@ export default function CalendarDayDetail({ date, events }: CalendarDayDetailPro
       return next;
     });
   };
+
+  function handleDelete(event: CalendarEvent) {
+    Alert.alert('Delete Event', `Remove "${event.title}" from your calendar?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteCalendarEvent(event.calendar_name, event.id);
+            onRefresh?.();
+          } catch {
+            Alert.alert('Error', 'Failed to delete event.');
+          }
+        },
+      },
+    ]);
+  }
 
   return (
     <View style={styles.container}>
@@ -83,6 +104,19 @@ export default function CalendarDayDetail({ date, events }: CalendarDayDetailPro
                 </Text>
                 <Text style={styles.partnerName}>{item.partnerName}</Text>
               </View>
+              {item.partnerName === 'You' && (
+                <TouchableOpacity
+                  style={styles.deleteBtn}
+                  onPress={() => handleDelete(item.event)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <MaterialCommunityIcons
+                    name="trash-can-outline"
+                    size={moderateScale(18)}
+                    color="rgba(255,255,255,0.4)"
+                  />
+                </TouchableOpacity>
+              )}
             </TouchableOpacity>
           );
         }))
@@ -144,6 +178,10 @@ const styles = StyleSheet.create({
   eventContent: {
     flex: 1,
     paddingVertical: scale(10),
+    paddingHorizontal: scale(12),
+  },
+  deleteBtn: {
+    justifyContent: 'center',
     paddingHorizontal: scale(12),
   },
   eventTime: {

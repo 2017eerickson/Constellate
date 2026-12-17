@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { deactivateAccount } from '../services/auth';
+import { getCalendarStatus } from '../services/calendar';
 import { AppText as Text, Card, ActionButton, SectionHeader } from '../components';
 import { scale, moderateScale, verticalScale } from '../styles/scale';
 import { colors } from '../styles/colors';
@@ -13,6 +14,15 @@ export default function SettingsScreen() {
   const navigation = useNavigation<any>();
   const { user, signOut } = useAuth();
   const [copied, setCopied] = useState(false);
+  const [calendarEmail, setCalendarEmail] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      getCalendarStatus()
+        .then((res) => setCalendarEmail(res.email))
+        .catch(() => {});
+    }, []),
+  );
 
   async function handleCopy() {
     if (user?.partner_code) {
@@ -77,6 +87,14 @@ export default function SettingsScreen() {
               style={styles.copyButton}
             />
           </View>
+        </View>
+      </Card>
+
+      <SectionHeader title="Calendar" />
+      <Card>
+        <View style={styles.row}>
+          <Text style={styles.label}>Email</Text>
+          <Text style={styles.value}>{calendarEmail ?? 'Not connected'}</Text>
         </View>
       </Card>
 

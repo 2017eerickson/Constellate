@@ -2,7 +2,8 @@
 
 A gamified relationship app that gives polyamorous people the same connection tools monogamous couples have — built for the realities of non-monogamy.
 
-![Screenshot of the main page](docs/screenshot.png)
+![Login screen](docs/login-screen.png)
+![Planet screen](docs/planet-screen.png)
 
 ## Features
 - Google SSO authentication with JWT session management

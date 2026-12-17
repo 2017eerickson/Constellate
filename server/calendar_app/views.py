@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from django.db import models
+from django.db import models, transaction
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -8,10 +8,14 @@ from rest_framework.views import APIView
 
 from relationship_app.models import Partnership, PartnershipStatus
 
+from django.core.cache import cache as django_cache
+
 from .google_client import (
     CalendarConnectionError,
-    create_event_with_attendee,
+    create_event_with_attendees,
+    delete_event,
     exchange_auth_code,
+    get_calendar_service,
     get_events,
     list_user_calendars,
 )
@@ -131,10 +135,21 @@ class CalendarStatusView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        connected = GoogleCalendarConnection.objects.filter(
+        connection = GoogleCalendarConnection.objects.filter(
             user=request.user, is_connected=True,
-        ).exists()
-        return Response({'connected': connected})
+        ).first()
+        if not connection:
+            return Response({'connected': False, 'email': None})
+
+        email = None
+        try:
+            service = get_calendar_service(request.user)
+            primary = service.calendars().get(calendarId='primary').execute()
+            email = primary.get('id')
+        except Exception:
+            pass
+
+        return Response({'connected': True, 'email': email})
 
 
 class MyCalendarsView(APIView):
@@ -286,49 +301,89 @@ class EventInviteListCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        invites = EventInvite.objects.filter(
-            recipient=request.user,
-            status=InviteStatus.PENDING,
-        ).select_related('sender', 'recipient').order_by('-created_at')
+        filter_type = request.query_params.get('type', 'received')
+
+        if filter_type == 'sent':
+            invites = EventInvite.objects.filter(
+                sender=request.user,
+            ).select_related('sender', 'recipient').order_by('-created_at')
+        elif filter_type == 'accepted':
+            invites = EventInvite.objects.filter(
+                recipient=request.user,
+                status=InviteStatus.ACCEPTED,
+            ).select_related('sender', 'recipient').order_by('-created_at')
+        else:
+            invites = EventInvite.objects.filter(
+                recipient=request.user,
+                status=InviteStatus.PENDING,
+            ).select_related('sender', 'recipient').order_by('-created_at')
+
         return Response(EventInviteSerializer(invites, many=True).data)
 
     def post(self, request):
         serializer = CreateInviteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        partnership_id = serializer.validated_data['partnership_id']
+        partnership_ids = serializer.validated_data['partnership_ids']
 
-        partnership = Partnership.objects.filter(
+        partnerships = Partnership.objects.filter(
             models.Q(initiator=request.user) | models.Q(partner=request.user),
-            pk=partnership_id,
-        ).first()
+            pk__in=partnership_ids,
+        )
 
-        if not partnership:
+        found_ids = set(partnerships.values_list('pk', flat=True))
+        missing = set(partnership_ids) - found_ids
+        if missing:
             return Response(
-                {'error': 'Partnership not found.'},
+                {'error': f'Partnerships not found: {sorted(missing)}'},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if partnership.status == PartnershipStatus.PENDING:
-            return Response(
-                {'error': 'Cannot send invites to a pending partnership.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        for partnership in partnerships:
+            if partnership.status == PartnershipStatus.PENDING:
+                return Response(
+                    {'error': 'Cannot send invites to a pending partnership.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        recipient = _get_partner_user(partnership, request.user)
+        invites = []
+        with transaction.atomic():
+            for partnership in partnerships:
+                recipient = _get_partner_user(partnership, request.user)
+                invite = EventInvite.objects.create(
+                    sender=request.user,
+                    recipient=recipient,
+                    partnership=partnership,
+                    title=serializer.validated_data['title'],
+                    description=serializer.validated_data['description'],
+                    start_time=serializer.validated_data['start_time'],
+                    end_time=serializer.validated_data['end_time'],
+                )
+                invites.append(invite)
 
-        invite = EventInvite.objects.create(
-            sender=request.user,
-            recipient=recipient,
-            partnership=partnership,
-            title=serializer.validated_data['title'],
-            description=serializer.validated_data['description'],
-            start_time=serializer.validated_data['start_time'],
-            end_time=serializer.validated_data['end_time'],
-        )
+        # Add event to sender's calendar with all recipients as attendees
+        sender_has_calendar = GoogleCalendarConnection.objects.filter(
+            user=request.user, is_connected=True,
+        ).exists()
+        if sender_has_calendar:
+            try:
+                first = invites[0]
+                create_event_with_attendees(
+                    user=request.user,
+                    event_data={
+                        'title': first.title,
+                        'description': first.description,
+                        'start_time': first.start_time.isoformat(),
+                        'end_time': first.end_time.isoformat(),
+                    },
+                    attendee_emails=[inv.recipient.email for inv in invites],
+                )
+            except CalendarConnectionError:
+                pass
+            django_cache.clear()
 
         return Response(
-            EventInviteSerializer(invite).data,
+            EventInviteSerializer(invites, many=True).data,
             status=status.HTTP_201_CREATED,
         )
 
@@ -361,24 +416,35 @@ class RespondInviteView(APIView):
         invite.status = new_status
         invite.save(update_fields=['status'])
 
-        # On accept, create a Google Calendar event if the recipient has a connected calendar
         if new_status == InviteStatus.ACCEPTED:
-            has_calendar = GoogleCalendarConnection.objects.filter(
-                user=request.user, is_connected=True,
-            ).exists()
-            if has_calendar:
-                try:
-                    create_event_with_attendee(
-                        user=request.user,
-                        event_data={
-                            'title': invite.title,
-                            'description': invite.description,
-                            'start_time': invite.start_time.isoformat(),
-                            'end_time': invite.end_time.isoformat(),
-                        },
-                        attendee_email=invite.sender.email,
-                    )
-                except CalendarConnectionError:
-                    pass
+            django_cache.clear()
 
         return Response(EventInviteSerializer(invite).data)
+
+
+class DeleteEventView(APIView):
+    """
+    SUMMARY:        Delete an event from the user's Google Calendar.
+    ENDPOINT:       DELETE /api/v1/calendar/events/<calendar_id>/<event_id>/
+    AUTHENTICATION: Bearer <access_token>
+    """
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, calendar_id, event_id):
+        try:
+            delete_event(request.user, calendar_id, event_id)
+        except CalendarConnectionError as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            return Response(
+                {'error': f'Failed to delete event: {e}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        django_cache.clear()
+        return Response(status=status.HTTP_204_NO_CONTENT)

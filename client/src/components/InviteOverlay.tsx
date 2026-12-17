@@ -16,7 +16,9 @@ import { moderateScale, scale } from '../styles/scale';
 import { EventInvite, Partnership } from '../types';
 import { getPartnerships } from '../services/partnerships';
 import {
+  getAcceptedInvites,
   getEventInvites,
+  getSentInvites,
   respondToInvite,
   sendEventInvite,
 } from '../services/calendar';
@@ -25,17 +27,18 @@ import { useAuth } from '../context/AuthContext';
 interface InviteOverlayProps {
   visible: boolean;
   onClose: () => void;
+  onRefresh?: () => void;
 }
 
 type Tab = 'send' | 'received';
 
-export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) {
+export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOverlayProps) {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>('send');
 
   // Send tab state
   const [partnerships, setPartnerships] = useState<Partnership[]>([]);
-  const [selectedPartnershipId, setSelectedPartnershipId] = useState<number | null>(null);
+  const [selectedPartnershipIds, setSelectedPartnershipIds] = useState<number[]>([]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState('');
@@ -46,7 +49,21 @@ export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) 
 
   // Received tab state
   const [invites, setInvites] = useState<EventInvite[]>([]);
+  const [acceptedInvites, setAcceptedInvites] = useState<EventInvite[]>([]);
+  const [sentInvites, setSentInvites] = useState<EventInvite[]>([]);
   const [loadingInvites, setLoadingInvites] = useState(false);
+
+  function fetchAllInvites() {
+    setLoadingInvites(true);
+    Promise.all([getEventInvites(), getSentInvites(), getAcceptedInvites()])
+      .then(([received, sent, accepted]) => {
+        setInvites(received);
+        setSentInvites(sent);
+        setAcceptedInvites(accepted);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingInvites(false));
+  }
 
   useEffect(() => {
     if (!visible) return;
@@ -59,17 +76,13 @@ export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) 
             p.initiator.id !== p.partner.id, // exclude soulmate
         );
         setPartnerships(active);
-        if (active.length > 0 && !selectedPartnershipId) {
-          setSelectedPartnershipId(active[0].id);
+        if (active.length > 0 && selectedPartnershipIds.length === 0) {
+          setSelectedPartnershipIds([active[0].id]);
         }
       })
       .catch(() => {});
 
-    setLoadingInvites(true);
-    getEventInvites()
-      .then(setInvites)
-      .catch(() => {})
-      .finally(() => setLoadingInvites(false));
+    fetchAllInvites();
   }, [visible]);
 
   function getPartnerName(partnership: Partnership): string {
@@ -79,17 +92,62 @@ export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) 
     return partnership.initiator.first_name;
   }
 
+  function formatDateInput(raw: string): string {
+    const digits = raw.replace(/\D/g, '').slice(0, 8);
+    if (digits.length <= 2) return digits;
+    if (digits.length <= 4) return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+    return `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+  }
+
+  function parseDate(input: string): string {
+    const parts = input.split('-');
+    if (parts.length !== 3 || parts[2].length !== 4) return '';
+    const [mm, dd, yyyy] = parts;
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function formatTimeInput(raw: string): string {
+    const cleaned = raw.replace(/[^0-9aApPmM:\s]/g, '');
+    const match = cleaned.match(/^(\d{1,2}):?(\d{0,2})\s*(am|pm|AM|PM|a|p|A|P)?/);
+    if (!match) return cleaned;
+    let hours = match[1];
+    let minutes = match[2] || '';
+    let period = (match[3] || '').toUpperCase();
+    if (period === 'A') period = 'AM';
+    if (period === 'P') period = 'PM';
+    if (!period) return cleaned;
+    if (!minutes) minutes = '00';
+    minutes = minutes.padEnd(2, '0');
+    return `${hours}:${minutes} ${period}`;
+  }
+
+  function parseTime(input: string): string {
+    const match = input.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (!match) return '';
+    let hours = parseInt(match[1], 10);
+    const minutes = match[2];
+    const period = match[3].toUpperCase();
+    if (period === 'PM' && hours !== 12) hours += 12;
+    if (period === 'AM' && hours === 12) hours = 0;
+    return `${hours.toString().padStart(2, '0')}:${minutes}`;
+  }
+
   async function handleSend() {
-    if (!selectedPartnershipId || !title || !date || !startTime || !endTime) return;
+    if (selectedPartnershipIds.length === 0 || !title || !date || !startTime || !endTime) return;
+
+    const isoDate = parseDate(date);
+    const isoStart = parseTime(startTime);
+    const isoEnd = parseTime(endTime);
+    if (!isoDate || !isoStart || !isoEnd) return;
 
     setSending(true);
     try {
       await sendEventInvite({
-        partnership_id: selectedPartnershipId,
+        partnership_ids: selectedPartnershipIds,
         title,
         description,
-        start_time: `${date}T${startTime}:00Z`,
-        end_time: `${date}T${endTime}:00Z`,
+        start_time: `${isoDate}T${isoStart}:00Z`,
+        end_time: `${isoDate}T${isoEnd}:00Z`,
       });
       setSent(true);
       setTitle('');
@@ -98,6 +156,8 @@ export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) 
       setStartTime('');
       setEndTime('');
       setTimeout(() => setSent(false), 2000);
+      onRefresh?.();
+      fetchAllInvites();
     } catch {
       // Error sending
     } finally {
@@ -109,9 +169,17 @@ export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) 
     try {
       await respondToInvite(inviteId, status);
       setInvites((prev) => prev.filter((i) => i.id !== inviteId));
+      fetchAllInvites();
+      if (status === 'accepted') setTimeout(() => onRefresh?.(), 1500);
     } catch {
       // Error responding
     }
+  }
+
+  function formatInviteDate(isoString: string): string {
+    const d = new Date(isoString);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
   }
 
   function formatInviteTime(isoString: string): string {
@@ -172,32 +240,40 @@ export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) 
             {tab === 'send' ? (
               <View>
                 {/* Partner selector */}
-                <Text style={styles.fieldLabel}>Partner</Text>
+                <Text style={styles.fieldLabel}>Partners</Text>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   style={styles.partnerScroll}
                 >
-                  {partnerships.map((p) => (
-                    <TouchableOpacity
-                      key={p.id}
-                      style={[
-                        styles.partnerChip,
-                        selectedPartnershipId === p.id && styles.partnerChipActive,
-                      ]}
-                      onPress={() => setSelectedPartnershipId(p.id)}
-                    >
-                      <Text
+                  {partnerships.map((p) => {
+                    const isSelected = selectedPartnershipIds.includes(p.id);
+                    return (
+                      <TouchableOpacity
+                        key={p.id}
                         style={[
-                          styles.partnerChipText,
-                          selectedPartnershipId === p.id &&
-                            styles.partnerChipTextActive,
+                          styles.partnerChip,
+                          isSelected && styles.partnerChipActive,
                         ]}
+                        onPress={() =>
+                          setSelectedPartnershipIds((prev) =>
+                            prev.includes(p.id)
+                              ? prev.filter((id) => id !== p.id)
+                              : [...prev, p.id],
+                          )
+                        }
                       >
-                        {getPartnerName(p)}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                        <Text
+                          style={[
+                            styles.partnerChipText,
+                            isSelected && styles.partnerChipTextActive,
+                          ]}
+                        >
+                          {getPartnerName(p)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </ScrollView>
 
                 <Text style={styles.fieldLabel}>Title</Text>
@@ -219,33 +295,37 @@ export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) 
                   multiline
                 />
 
-                <Text style={styles.fieldLabel}>Date (YYYY-MM-DD)</Text>
+                <Text style={styles.fieldLabel}>Date (MM-DD-YYYY)</Text>
                 <TextInput
                   style={styles.input}
                   value={date}
-                  onChangeText={setDate}
-                  placeholder="2026-12-15"
+                  onChangeText={(text) => setDate(formatDateInput(text))}
+                  placeholder="12-15-2026"
                   placeholderTextColor="rgba(255,255,255,0.3)"
+                  keyboardType="number-pad"
+                  maxLength={10}
                 />
 
                 <View style={styles.timeRow}>
                   <View style={styles.timeField}>
-                    <Text style={styles.fieldLabel}>Start (HH:MM)</Text>
+                    <Text style={styles.fieldLabel}>Start</Text>
                     <TextInput
                       style={styles.input}
                       value={startTime}
                       onChangeText={setStartTime}
-                      placeholder="14:00"
+                      onBlur={() => setStartTime(formatTimeInput(startTime))}
+                      placeholder="2:00 PM"
                       placeholderTextColor="rgba(255,255,255,0.3)"
                     />
                   </View>
                   <View style={styles.timeField}>
-                    <Text style={styles.fieldLabel}>End (HH:MM)</Text>
+                    <Text style={styles.fieldLabel}>End</Text>
                     <TextInput
                       style={styles.input}
                       value={endTime}
                       onChangeText={setEndTime}
-                      placeholder="16:00"
+                      onBlur={() => setEndTime(formatTimeInput(endTime))}
+                      placeholder="4:00 PM"
                       placeholderTextColor="rgba(255,255,255,0.3)"
                     />
                   </View>
@@ -256,9 +336,33 @@ export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) 
                   text={sent ? 'Sent!' : 'Send Invite'}
                   loading={sending}
                   loadingText="Sending..."
-                  disabled={!title || !date || !startTime || !endTime}
+                  disabled={selectedPartnershipIds.length === 0 || !title || !date || !startTime || !endTime}
                   style={styles.sendButton}
                 />
+
+                {sentInvites.length > 0 && (
+                  <>
+                    <Text style={styles.sectionLabel}>Sent Invites</Text>
+                    {sentInvites.map((invite) => (
+                      <View key={invite.id} style={styles.inviteCard}>
+                        <Text style={styles.inviteTitle}>{invite.title}</Text>
+                        <Text style={styles.inviteFrom}>
+                          To {invite.recipient_name}
+                        </Text>
+                        <Text style={styles.inviteTime}>
+                          {formatInviteDate(invite.start_time)}
+                        </Text>
+                        <Text style={styles.inviteTime}>
+                          {formatInviteTime(invite.start_time)} -{' '}
+                          {formatInviteTime(invite.end_time)}
+                        </Text>
+                        <Text style={[styles.inviteStatus, invite.status === 'accepted' && styles.inviteStatusAccepted]}>
+                          {invite.status.charAt(0).toUpperCase() + invite.status.slice(1)}
+                        </Text>
+                      </View>
+                    ))}
+                  </>
+                )}
               </View>
             ) : (
               <View>
@@ -274,6 +378,9 @@ export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) 
                         From {invite.sender_name}
                       </Text>
                       <Text style={styles.inviteTime}>
+                        {formatInviteDate(invite.start_time)}
+                      </Text>
+                      <Text style={styles.inviteTime}>
                         {formatInviteTime(invite.start_time)} -{' '}
                         {formatInviteTime(invite.end_time)}
                       </Text>
@@ -282,6 +389,11 @@ export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) 
                           {invite.description}
                         </Text>
                       ) : null}
+                      {invite.other_recipients.length > 0 && (
+                        <Text style={styles.inviteOtherRecipients}>
+                          Also invited: {invite.other_recipients.join(', ')}
+                        </Text>
+                      )}
                       <View style={styles.inviteActions}>
                         <TouchableOpacity
                           style={styles.acceptBtn}
@@ -298,6 +410,27 @@ export default function InviteOverlay({ visible, onClose }: InviteOverlayProps) 
                       </View>
                     </View>
                   ))
+                )}
+
+                {acceptedInvites.length > 0 && (
+                  <>
+                    <Text style={styles.sectionLabel}>Accepted</Text>
+                    {acceptedInvites.map((invite) => (
+                      <View key={invite.id} style={styles.inviteCard}>
+                        <Text style={styles.inviteTitle}>{invite.title}</Text>
+                        <Text style={styles.inviteFrom}>
+                          From {invite.sender_name}
+                        </Text>
+                        <Text style={styles.inviteTime}>
+                          {formatInviteDate(invite.start_time)}
+                        </Text>
+                        <Text style={styles.inviteTime}>
+                          {formatInviteTime(invite.start_time)} -{' '}
+                          {formatInviteTime(invite.end_time)}
+                        </Text>
+                      </View>
+                    ))}
+                  </>
                 )}
               </View>
             )}
@@ -413,6 +546,21 @@ const styles = StyleSheet.create({
   sendButton: {
     marginTop: scale(20),
   },
+  sectionLabel: {
+    color: 'rgba(255,255,255,0.6)',
+    fontSize: moderateScale(13),
+    fontWeight: '600',
+    marginTop: scale(24),
+    marginBottom: scale(10),
+  },
+  inviteStatus: {
+    color: 'rgba(255,255,255,0.4)',
+    fontSize: moderateScale(12),
+    marginTop: scale(4),
+  },
+  inviteStatusAccepted: {
+    color: colors.soulmateAccent,
+  },
   // Received tab
   emptyText: {
     color: 'rgba(255,255,255,0.4)',
@@ -444,6 +592,11 @@ const styles = StyleSheet.create({
   },
   inviteDesc: {
     color: 'rgba(255,255,255,0.4)',
+    fontSize: moderateScale(12),
+    marginBottom: scale(8),
+  },
+  inviteOtherRecipients: {
+    color: colors.soulmateAccent,
     fontSize: moderateScale(12),
     marginBottom: scale(8),
   },

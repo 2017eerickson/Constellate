@@ -183,15 +183,14 @@ def invalidate_user_cache(user_id):
     pass
 
 
-def create_event_with_attendee(user, event_data, attendee_email):
+def create_event_with_attendees(user, event_data, attendee_emails):
     """
-    Create an event on the user's primary calendar with an attendee.
-    This sends a standard Google Calendar email invite to the attendee.
+    Create an event on the user's primary calendar with one or more attendees.
 
     Args:
-        user: User instance (the one accepting the invite — event goes on their calendar)
+        user: User instance
         event_data: dict with 'title', 'description', 'start_time', 'end_time'
-        attendee_email: email of the person to invite (the original sender)
+        attendee_emails: list of email strings
 
     Returns:
         The created Google Calendar event dict
@@ -209,9 +208,7 @@ def create_event_with_attendee(user, event_data, attendee_email):
             'dateTime': event_data['end_time'],
             'timeZone': 'UTC',
         },
-        'attendees': [
-            {'email': attendee_email},
-        ],
+        'attendees': [{'email': email} for email in attendee_emails],
     }
 
     return service.events().insert(
@@ -219,3 +216,36 @@ def create_event_with_attendee(user, event_data, attendee_email):
         body=body,
         sendUpdates='all',
     ).execute()
+
+
+def delete_event(user, calendar_id, event_id):
+    """
+    Delete an event from the user's Google Calendar.
+    Tries the given calendar_id first, then falls back to 'primary'.
+    Treats 410 (already deleted) as success.
+
+    Args:
+        user: User instance
+        calendar_id: Google calendar ID the event belongs to
+        event_id: Google Calendar event ID
+    """
+    from googleapiclient.errors import HttpError
+
+    service = get_calendar_service(user)
+
+    for cal in [calendar_id, 'primary']:
+        try:
+            service.events().delete(
+                calendarId=cal,
+                eventId=event_id,
+                sendUpdates='all',
+            ).execute()
+            return
+        except HttpError as e:
+            if e.resp.status == 410:
+                return  # already deleted
+            if cal == 'primary':
+                raise
+        except Exception:
+            if cal == 'primary':
+                raise
