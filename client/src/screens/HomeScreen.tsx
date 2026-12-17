@@ -133,6 +133,24 @@ export default function HomeScreen() {
     setSelectedDate(null);
   }
 
+  function handlePrevMonth() {
+    setWeekStart((prev) => {
+      const d = new Date(prev);
+      d.setMonth(d.getMonth() - 1);
+      return getWeekStart(d);
+    });
+    setSelectedDate(null);
+  }
+
+  function handleNextMonth() {
+    setWeekStart((prev) => {
+      const d = new Date(prev);
+      d.setMonth(d.getMonth() + 1);
+      return getWeekStart(d);
+    });
+    setSelectedDate(null);
+  }
+
   async function handleCopy() {
     if (user?.partner_code) {
       await Clipboard.setStringAsync(user.partner_code);
@@ -219,6 +237,8 @@ export default function HomeScreen() {
               onSelectDay={setSelectedDate}
               onPrevWeek={handlePrevWeek}
               onNextWeek={handleNextWeek}
+              onPrevMonth={handlePrevMonth}
+              onNextMonth={handleNextMonth}
               weekLabel={formatWeekLabel(weekStart)}
             />
 

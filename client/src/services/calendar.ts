@@ -82,6 +82,10 @@ export async function deleteCalendarEvent(
   await apiClient.delete(`/calendar/events/delete/${encodeURIComponent(calendarId)}/${encodeURIComponent(eventId)}/`);
 }
 
+export async function clearInviteHistory(type: 'sent' | 'accepted'): Promise<void> {
+  await apiClient.delete('/calendar/invites/history/', { params: { type } });
+}
+
 export async function respondToInvite(
   inviteId: number,
   status: 'accepted' | 'declined',

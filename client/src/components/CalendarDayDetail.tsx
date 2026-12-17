@@ -10,6 +10,7 @@ interface DayEvent {
   event: CalendarEvent;
   color: string;
   partnerName: string;
+  attendees?: string[];
 }
 
 interface CalendarDayDetailProps {
@@ -103,6 +104,11 @@ export default function CalendarDayDetail({ date, events, onRefresh }: CalendarD
                   {item.event.title}
                 </Text>
                 <Text style={styles.partnerName}>{item.partnerName}</Text>
+                {item.attendees && item.attendees.length > 0 && (
+                  <Text style={styles.partnerName}>
+                    Attending: {item.attendees.join(', ')}
+                  </Text>
+                )}
               </View>
               {item.partnerName === 'You' && (
                 <TouchableOpacity
@@ -145,7 +151,32 @@ export function getEventsForDate(
       }
     }
   }
-  return result;
+  // Deduplicate: if "You" and a partner have the same event, keep only "You" and list partners as attendees
+  const keyMap = new Map<string, { yourIdx: number; partners: string[] }>();
+  for (let i = 0; i < result.length; i++) {
+    const e = result[i];
+    const normalStart = new Date(e.event.start).getTime();
+    const normalEnd = new Date(e.event.end).getTime();
+    const key = `${e.event.title}|${normalStart}|${normalEnd}`;
+    if (!keyMap.has(key)) keyMap.set(key, { yourIdx: -1, partners: [] });
+    const entry = keyMap.get(key)!;
+    if (e.partnerName === 'You') entry.yourIdx = i;
+    else entry.partners.push(e.partnerName);
+  }
+  const yourKeys = new Set<string>();
+  for (const [key, entry] of keyMap) {
+    if (entry.yourIdx >= 0 && entry.partners.length > 0) {
+      result[entry.yourIdx].attendees = entry.partners;
+      yourKeys.add(key);
+    }
+  }
+  return result.filter(
+    (e) => {
+      const ns = new Date(e.event.start).getTime();
+      const ne = new Date(e.event.end).getTime();
+      return e.partnerName === 'You' || !yourKeys.has(`${e.event.title}|${ns}|${ne}`);
+    }
+  );
 }
 
 const styles = StyleSheet.create({

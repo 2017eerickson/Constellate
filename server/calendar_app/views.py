@@ -1,4 +1,7 @@
+import logging
 from datetime import datetime, timedelta, timezone
+
+logger = logging.getLogger(__name__)
 
 from django.db import models, transaction
 from rest_framework import status
@@ -12,7 +15,7 @@ from django.core.cache import cache as django_cache
 
 from .google_client import (
     CalendarConnectionError,
-    create_event_with_attendees,
+    create_event,
     delete_event,
     exchange_auth_code,
     get_calendar_service,
@@ -98,7 +101,7 @@ class ConnectCalendarView(APIView):
                 google_calendar_id=cal['id'],
                 defaults={
                     'calendar_summary': cal['summary'],
-                    'is_shared': cal['id'] == request.user.email,  # share primary by default
+                    'is_shared': cal.get('primary', False),  # share primary by default
                 },
             )
 
@@ -346,6 +349,22 @@ class EventInviteListCreateView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+        # Check sender has calendar connected
+        if not GoogleCalendarConnection.objects.filter(user=request.user, is_connected=True).exists():
+            return Response(
+                {'error': 'You need to connect your calendar before sending invites.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Check all recipients have calendars connected
+        for partnership in partnerships:
+            recipient = _get_partner_user(partnership, request.user)
+            if not GoogleCalendarConnection.objects.filter(user=recipient, is_connected=True).exists():
+                return Response(
+                    {'error': f"{recipient.first_name}'s calendar is not connected."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
         invites = []
         with transaction.atomic():
             for partnership in partnerships:
@@ -361,14 +380,15 @@ class EventInviteListCreateView(APIView):
                 )
                 invites.append(invite)
 
-        # Add event to sender's calendar with all recipients as attendees
+        # Add event to sender's calendar only (no attendees — recipients get it when they accept)
         sender_has_calendar = GoogleCalendarConnection.objects.filter(
             user=request.user, is_connected=True,
         ).exists()
+        logger.warning(f"[SEND] user={request.user.email}, has_calendar={sender_has_calendar}")
         if sender_has_calendar:
             try:
                 first = invites[0]
-                create_event_with_attendees(
+                create_event(
                     user=request.user,
                     event_data={
                         'title': first.title,
@@ -376,11 +396,12 @@ class EventInviteListCreateView(APIView):
                         'start_time': first.start_time.isoformat(),
                         'end_time': first.end_time.isoformat(),
                     },
-                    attendee_emails=[inv.recipient.email for inv in invites],
                 )
-            except CalendarConnectionError:
-                pass
-            django_cache.clear()
+                logger.warning(f"[SEND] Event created for {request.user.email}")
+            except CalendarConnectionError as e:
+                logger.warning(f"[SEND] CalendarConnectionError: {e}")
+            except Exception as e:
+                logger.warning(f"[SEND] Error: {e}")
 
         return Response(
             EventInviteSerializer(invites, many=True).data,
@@ -417,6 +438,26 @@ class RespondInviteView(APIView):
         invite.save(update_fields=['status'])
 
         if new_status == InviteStatus.ACCEPTED:
+            has_calendar = GoogleCalendarConnection.objects.filter(
+                user=request.user, is_connected=True,
+            ).exists()
+            logger.warning(f"[ACCEPT] user={request.user.email}, has_calendar={has_calendar}")
+            if has_calendar:
+                try:
+                    create_event(
+                        user=request.user,
+                        event_data={
+                            'title': invite.title,
+                            'description': invite.description,
+                            'start_time': invite.start_time.isoformat(),
+                            'end_time': invite.end_time.isoformat(),
+                        },
+                    )
+                    logger.warning(f"[ACCEPT] Event created for {request.user.email}")
+                except CalendarConnectionError as e:
+                    logger.warning(f"[ACCEPT] CalendarConnectionError: {e}")
+                except Exception as e:
+                    logger.warning(f"[ACCEPT] Error: {e}")
             django_cache.clear()
 
         return Response(EventInviteSerializer(invite).data)
@@ -447,4 +488,33 @@ class DeleteEventView(APIView):
             )
 
         django_cache.clear()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ClearInviteHistoryView(APIView):
+    """
+    SUMMARY:        Clear sent or accepted invite history.
+    ENDPOINT:       DELETE /api/v1/calendar/invites/history/?type=sent|accepted
+    AUTHENTICATION: Bearer <access_token>
+    """
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request):
+        history_type = request.query_params.get('type')
+
+        if history_type == 'sent':
+            EventInvite.objects.filter(sender=request.user).exclude(
+                status=InviteStatus.PENDING,
+            ).delete()
+        elif history_type == 'accepted':
+            EventInvite.objects.filter(
+                recipient=request.user,
+                status=InviteStatus.ACCEPTED,
+            ).delete()
+        else:
+            return Response(
+                {'error': 'type query param required (sent or accepted).'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         return Response(status=status.HTTP_204_NO_CONTENT)

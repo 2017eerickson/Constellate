@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +18,7 @@ import { moderateScale, scale } from '../styles/scale';
 import { EventInvite, Partnership } from '../types';
 import { getPartnerships } from '../services/partnerships';
 import {
+  clearInviteHistory,
   getAcceptedInvites,
   getEventInvites,
   getSentInvites,
@@ -32,6 +35,92 @@ interface InviteOverlayProps {
 
 type Tab = 'send' | 'received';
 
+const WHEEL_ITEM_HEIGHT = scale(36);
+const WHEEL_VISIBLE_ITEMS = 3;
+const WHEEL_HEIGHT = WHEEL_ITEM_HEIGHT * WHEEL_VISIBLE_ITEMS;
+
+function WheelColumn<T extends string | number>({
+  items,
+  selected,
+  onSelect,
+  formatLabel,
+  width,
+}: {
+  items: T[];
+  selected: T;
+  onSelect: (val: T) => void;
+  formatLabel?: (val: T) => string;
+  width: number;
+}) {
+  const scrollRef = React.useRef<ScrollView>(null);
+  const selectedIdx = items.indexOf(selected);
+
+  React.useEffect(() => {
+    const idx = items.indexOf(selected);
+    if (idx >= 0 && scrollRef.current) {
+      scrollRef.current.scrollTo({ y: idx * WHEEL_ITEM_HEIGHT, animated: false });
+    }
+  }, []);
+
+  const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    const idx = Math.round(y / WHEEL_ITEM_HEIGHT);
+    const clamped = Math.max(0, Math.min(idx, items.length - 1));
+    onSelect(items[clamped]);
+  };
+
+  return (
+    <View style={{ height: WHEEL_HEIGHT, width, overflow: 'hidden' }}>
+      <View pointerEvents="none" style={wheelStyles.highlight} />
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={WHEEL_ITEM_HEIGHT}
+        decelerationRate="fast"
+        contentContainerStyle={{ paddingVertical: WHEEL_ITEM_HEIGHT }}
+        onMomentumScrollEnd={handleScrollEnd}
+        onScrollEndDrag={handleScrollEnd}
+      >
+        {items.map((item, i) => (
+          <View key={String(item)} style={{ height: WHEEL_ITEM_HEIGHT, justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={[
+              wheelStyles.itemText,
+              items.indexOf(selected) === i && wheelStyles.itemTextSelected,
+            ]}>
+              {formatLabel ? formatLabel(item) : String(item)}
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const wheelStyles = StyleSheet.create({
+  highlight: {
+    position: 'absolute',
+    top: WHEEL_ITEM_HEIGHT,
+    left: 0,
+    right: 0,
+    height: WHEEL_ITEM_HEIGHT,
+    backgroundColor: 'rgba(124, 77, 255, 0.15)',
+    borderRadius: scale(6),
+    zIndex: 1,
+  },
+  itemText: {
+    fontSize: moderateScale(14),
+    color: 'rgba(255,255,255,0.35)',
+  },
+  itemTextSelected: {
+    color: '#fff',
+    fontWeight: 'bold',
+  },
+});
+
+const HOURS: number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const MINUTES: number[] = [0, 15, 30, 45];
+const PERIODS: ('AM' | 'PM')[] = ['AM', 'PM'];
+
 export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOverlayProps) {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>('send');
@@ -42,10 +131,15 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState('');
-  const [startTime, setStartTime] = useState('');
-  const [endTime, setEndTime] = useState('');
+  const [startHour, setStartHour] = useState(12);
+  const [startMinute, setStartMinute] = useState(0);
+  const [startPeriod, setStartPeriod] = useState<'AM' | 'PM'>('PM');
+  const [endHour, setEndHour] = useState(1);
+  const [endMinute, setEndMinute] = useState(0);
+  const [endPeriod, setEndPeriod] = useState<'AM' | 'PM'>('PM');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
 
   // Received tab state
   const [invites, setInvites] = useState<EventInvite[]>([]);
@@ -106,39 +200,24 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
     return `${yyyy}-${mm}-${dd}`;
   }
 
-  function formatTimeInput(raw: string): string {
-    const cleaned = raw.replace(/[^0-9aApPmM:\s]/g, '');
-    const match = cleaned.match(/^(\d{1,2}):?(\d{0,2})\s*(am|pm|AM|PM|a|p|A|P)?/);
-    if (!match) return cleaned;
-    let hours = match[1];
-    let minutes = match[2] || '';
-    let period = (match[3] || '').toUpperCase();
-    if (period === 'A') period = 'AM';
-    if (period === 'P') period = 'PM';
-    if (!period) return cleaned;
-    if (!minutes) minutes = '00';
-    minutes = minutes.padEnd(2, '0');
-    return `${hours}:${minutes} ${period}`;
-  }
-
-  function parseTime(input: string): string {
-    const match = input.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-    if (!match) return '';
-    let hours = parseInt(match[1], 10);
-    const minutes = match[2];
-    const period = match[3].toUpperCase();
-    if (period === 'PM' && hours !== 12) hours += 12;
-    if (period === 'AM' && hours === 12) hours = 0;
-    return `${hours.toString().padStart(2, '0')}:${minutes}`;
+  function to24Hour(hour: number, minute: number, period: 'AM' | 'PM'): string {
+    let h = hour;
+    if (period === 'PM' && h !== 12) h += 12;
+    if (period === 'AM' && h === 12) h = 0;
+    return `${h.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
   }
 
   async function handleSend() {
-    if (selectedPartnershipIds.length === 0 || !title || !date || !startTime || !endTime) return;
-
+    setError('');
+    if (selectedPartnershipIds.length === 0) { setError('Select at least one partner.'); return; }
+    if (!title) { setError('Title is required.'); return; }
+    if (!date) { setError('Date is required.'); return; }
     const isoDate = parseDate(date);
-    const isoStart = parseTime(startTime);
-    const isoEnd = parseTime(endTime);
-    if (!isoDate || !isoStart || !isoEnd) return;
+    if (!isoDate) { setError('Invalid date. Use MM-DD-YYYY.'); return; }
+    const isoStart = to24Hour(startHour, startMinute, startPeriod);
+    const isoEnd = to24Hour(endHour, endMinute, endPeriod);
+    const eventDate = new Date(`${isoDate}T${isoStart}:00`);
+    if (eventDate < new Date()) { setError('Date and time cannot be in the past.'); return; }
 
     setSending(true);
     try {
@@ -150,16 +229,32 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
         end_time: `${isoDate}T${isoEnd}:00Z`,
       });
       setSent(true);
+      setError('');
       setTitle('');
       setDescription('');
       setDate('');
-      setStartTime('');
-      setEndTime('');
+      setStartHour(12);
+      setStartMinute(0);
+      setStartPeriod('PM');
+      setEndHour(1);
+      setEndMinute(0);
+      setEndPeriod('PM');
       setTimeout(() => setSent(false), 2000);
       onRefresh?.();
       fetchAllInvites();
-    } catch {
-      // Error sending
+    } catch (err: any) {
+      const data = err?.response?.data;
+      let msg = 'Failed to send invite. Make sure your calendar is connected.';
+      if (data?.error) {
+        msg = data.error;
+      } else if (data && typeof data === 'object') {
+        const firstKey = Object.keys(data)[0];
+        if (firstKey) {
+          const val = Array.isArray(data[firstKey]) ? data[firstKey][0] : data[firstKey];
+          msg = `${firstKey}: ${val}`;
+        }
+      }
+      setError(msg);
     } finally {
       setSending(false);
     }
@@ -309,55 +404,64 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
                 <View style={styles.timeRow}>
                   <View style={styles.timeField}>
                     <Text style={styles.fieldLabel}>Start</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={startTime}
-                      onChangeText={setStartTime}
-                      onBlur={() => setStartTime(formatTimeInput(startTime))}
-                      placeholder="2:00 PM"
-                      placeholderTextColor="rgba(255,255,255,0.3)"
-                    />
+                    <View style={styles.wheelRow}>
+                      <WheelColumn items={HOURS} selected={startHour} onSelect={setStartHour} width={scale(36)} />
+                      <Text style={styles.wheelColon}>:</Text>
+                      <WheelColumn items={MINUTES} selected={startMinute} onSelect={setStartMinute} formatLabel={(m) => String(m).padStart(2, '0')} width={scale(36)} />
+                      <WheelColumn items={PERIODS} selected={startPeriod} onSelect={setStartPeriod} width={scale(36)} />
+                    </View>
                   </View>
                   <View style={styles.timeField}>
                     <Text style={styles.fieldLabel}>End</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={endTime}
-                      onChangeText={setEndTime}
-                      onBlur={() => setEndTime(formatTimeInput(endTime))}
-                      placeholder="4:00 PM"
-                      placeholderTextColor="rgba(255,255,255,0.3)"
-                    />
+                    <View style={styles.wheelRow}>
+                      <WheelColumn items={HOURS} selected={endHour} onSelect={setEndHour} width={scale(36)} />
+                      <Text style={styles.wheelColon}>:</Text>
+                      <WheelColumn items={MINUTES} selected={endMinute} onSelect={setEndMinute} formatLabel={(m) => String(m).padStart(2, '0')} width={scale(36)} />
+                      <WheelColumn items={PERIODS} selected={endPeriod} onSelect={setEndPeriod} width={scale(36)} />
+                    </View>
                   </View>
                 </View>
+
+                {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
                 <ActionButton
                   onPress={handleSend}
                   text={sent ? 'Sent!' : 'Send Invite'}
                   loading={sending}
                   loadingText="Sending..."
-                  disabled={selectedPartnershipIds.length === 0 || !title || !date || !startTime || !endTime}
                   style={styles.sendButton}
                 />
 
                 {sentInvites.length > 0 && (
                   <>
-                    <Text style={styles.sectionLabel}>Sent Invites</Text>
-                    {sentInvites.map((invite) => (
-                      <View key={invite.id} style={styles.inviteCard}>
-                        <Text style={styles.inviteTitle}>{invite.title}</Text>
+                    <View style={styles.sectionRow}>
+                      <Text style={styles.sectionLabel}>Sent Invites</Text>
+                      <TouchableOpacity onPress={async () => { await clearInviteHistory('sent'); fetchAllInvites(); }}>
+                        <Text style={styles.clearText}>Clear</Text>
+                      </TouchableOpacity>
+                    </View>
+                    {Object.values(
+                      sentInvites.reduce((groups, invite) => {
+                        const key = `${invite.title}|${invite.start_time}|${invite.end_time}`;
+                        if (!groups[key]) groups[key] = [];
+                        groups[key].push(invite);
+                        return groups;
+                      }, {} as Record<string, typeof sentInvites>)
+                    ).map((group) => (
+                      <View key={group[0].id} style={styles.inviteCard}>
+                        <Text style={styles.inviteTitle}>{group[0].title}</Text>
                         <Text style={styles.inviteFrom}>
-                          To {invite.recipient_name}
+                          To {group.map((inv) => inv.recipient_name).join(', ')}
                         </Text>
                         <Text style={styles.inviteTime}>
-                          {formatInviteDate(invite.start_time)}
+                          {formatInviteDate(group[0].start_time)}
                         </Text>
                         <Text style={styles.inviteTime}>
-                          {formatInviteTime(invite.start_time)} -{' '}
-                          {formatInviteTime(invite.end_time)}
+                          {formatInviteTime(group[0].start_time)} -{' '}
+                          {formatInviteTime(group[0].end_time)}
                         </Text>
-                        <Text style={[styles.inviteStatus, invite.status === 'accepted' && styles.inviteStatusAccepted]}>
-                          {invite.status.charAt(0).toUpperCase() + invite.status.slice(1)}
+                        <Text style={styles.inviteFrom}>
+                          {group.map((inv) => `${inv.recipient_name} — ${inv.status.charAt(0).toUpperCase() + inv.status.slice(1)}`).join(', ')}
                         </Text>
                       </View>
                     ))}
@@ -414,7 +518,12 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
 
                 {acceptedInvites.length > 0 && (
                   <>
-                    <Text style={styles.sectionLabel}>Accepted</Text>
+                    <View style={styles.sectionRow}>
+                      <Text style={styles.sectionLabel}>Accepted</Text>
+                      <TouchableOpacity onPress={async () => { await clearInviteHistory('accepted'); fetchAllInvites(); }}>
+                        <Text style={styles.clearText}>Clear</Text>
+                      </TouchableOpacity>
+                    </View>
                     {acceptedInvites.map((invite) => (
                       <View key={invite.id} style={styles.inviteCard}>
                         <Text style={styles.inviteTitle}>{invite.title}</Text>
@@ -521,6 +630,19 @@ const styles = StyleSheet.create({
   timeField: {
     flex: 1,
   },
+  wheelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: scale(8),
+    paddingHorizontal: scale(4),
+  },
+  wheelColon: {
+    color: '#fff',
+    fontSize: moderateScale(16),
+    fontWeight: 'bold',
+    marginHorizontal: scale(2),
+  },
   partnerScroll: {
     marginBottom: scale(4),
   },
@@ -546,12 +668,27 @@ const styles = StyleSheet.create({
   sendButton: {
     marginTop: scale(20),
   },
+  errorText: {
+    color: '#ff6b6b',
+    fontSize: moderateScale(12),
+    textAlign: 'center' as const,
+    marginBottom: scale(8),
+  },
+  sectionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: scale(24),
+    marginBottom: scale(10),
+  },
   sectionLabel: {
     color: 'rgba(255,255,255,0.6)',
     fontSize: moderateScale(13),
     fontWeight: '600',
-    marginTop: scale(24),
-    marginBottom: scale(10),
+  },
+  clearText: {
+    color: colors.error,
+    fontSize: moderateScale(13),
   },
   inviteStatus: {
     color: 'rgba(255,255,255,0.4)',

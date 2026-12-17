@@ -19,6 +19,8 @@ interface CalendarWeekViewProps {
   onSelectDay: (date: string) => void;
   onPrevWeek: () => void;
   onNextWeek: () => void;
+  onPrevMonth: () => void;
+  onNextMonth: () => void;
   weekLabel: string; // e.g. "Dec 1 - 7, 2026"
 }
 
@@ -28,17 +30,25 @@ export default function CalendarWeekView({
   onSelectDay,
   onPrevWeek,
   onNextWeek,
+  onPrevMonth,
+  onNextMonth,
   weekLabel,
 }: CalendarWeekViewProps) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
+        <TouchableOpacity onPress={onPrevMonth} style={styles.arrow}>
+          <MaterialCommunityIcons name="chevron-double-left" size={scale(20)} color="rgba(255,255,255,0.5)" />
+        </TouchableOpacity>
         <TouchableOpacity onPress={onPrevWeek} style={styles.arrow}>
           <MaterialCommunityIcons name="chevron-left" size={scale(24)} color="#fff" />
         </TouchableOpacity>
         <Text style={styles.weekLabel}>{weekLabel}</Text>
         <TouchableOpacity onPress={onNextWeek} style={styles.arrow}>
           <MaterialCommunityIcons name="chevron-right" size={scale(24)} color="#fff" />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={onNextMonth} style={styles.arrow}>
+          <MaterialCommunityIcons name="chevron-double-right" size={scale(20)} color="rgba(255,255,255,0.5)" />
         </TouchableOpacity>
       </View>
 
