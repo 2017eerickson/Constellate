@@ -101,7 +101,7 @@ class ConnectCalendarView(APIView):
                 google_calendar_id=cal['id'],
                 defaults={
                     'calendar_summary': cal['summary'],
-                    'is_shared': cal['id'] == request.user.email,  # share primary by default
+                    'is_shared': cal.get('primary', False),  # share primary by default
                 },
             )
 

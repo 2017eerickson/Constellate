@@ -108,7 +108,7 @@ def list_user_calendars(user):
     service = get_calendar_service(user)
     result = service.calendarList().list().execute()
     return [
-        {'id': item['id'], 'summary': item.get('summary', 'Untitled')}
+        {'id': item['id'], 'summary': item.get('summary', 'Untitled'), 'primary': item.get('primary', False)}
         for item in result.get('items', [])
     ]
 
