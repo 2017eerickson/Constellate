@@ -349,21 +349,28 @@ export default function InviteOverlay({ visible, onClose, onRefresh }: InviteOve
                         <Text style={styles.clearText}>Clear</Text>
                       </TouchableOpacity>
                     </View>
-                    {sentInvites.map((invite) => (
-                      <View key={invite.id} style={styles.inviteCard}>
-                        <Text style={styles.inviteTitle}>{invite.title}</Text>
+                    {Object.values(
+                      sentInvites.reduce((groups, invite) => {
+                        const key = `${invite.title}|${invite.start_time}|${invite.end_time}`;
+                        if (!groups[key]) groups[key] = [];
+                        groups[key].push(invite);
+                        return groups;
+                      }, {} as Record<string, typeof sentInvites>)
+                    ).map((group) => (
+                      <View key={group[0].id} style={styles.inviteCard}>
+                        <Text style={styles.inviteTitle}>{group[0].title}</Text>
                         <Text style={styles.inviteFrom}>
-                          To {invite.recipient_name}
+                          To {group.map((inv) => inv.recipient_name).join(', ')}
                         </Text>
                         <Text style={styles.inviteTime}>
-                          {formatInviteDate(invite.start_time)}
+                          {formatInviteDate(group[0].start_time)}
                         </Text>
                         <Text style={styles.inviteTime}>
-                          {formatInviteTime(invite.start_time)} -{' '}
-                          {formatInviteTime(invite.end_time)}
+                          {formatInviteTime(group[0].start_time)} -{' '}
+                          {formatInviteTime(group[0].end_time)}
                         </Text>
-                        <Text style={[styles.inviteStatus, invite.status === 'accepted' && styles.inviteStatusAccepted]}>
-                          {invite.status.charAt(0).toUpperCase() + invite.status.slice(1)}
+                        <Text style={styles.inviteFrom}>
+                          {group.map((inv) => `${inv.recipient_name} — ${inv.status.charAt(0).toUpperCase() + inv.status.slice(1)}`).join(', ')}
                         </Text>
                       </View>
                     ))}
