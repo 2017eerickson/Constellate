@@ -46,13 +46,13 @@ export async function getSharedEvents(
 }
 
 export async function sendEventInvite(invite: {
-  partnership_id: number;
+  partnership_ids: number[];
   title: string;
   description?: string;
   start_time: string;
   end_time: string;
-}): Promise<EventInvite> {
-  const { data } = await apiClient.post<EventInvite>('/calendar/invites/', invite);
+}): Promise<EventInvite[]> {
+  const { data } = await apiClient.post<EventInvite[]>('/calendar/invites/', invite);
   return data;
 }
 

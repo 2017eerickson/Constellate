@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from django.db import models
+from django.db import models, transaction
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -296,39 +296,45 @@ class EventInviteListCreateView(APIView):
         serializer = CreateInviteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        partnership_id = serializer.validated_data['partnership_id']
+        partnership_ids = serializer.validated_data['partnership_ids']
 
-        partnership = Partnership.objects.filter(
+        partnerships = Partnership.objects.filter(
             models.Q(initiator=request.user) | models.Q(partner=request.user),
-            pk=partnership_id,
-        ).first()
+            pk__in=partnership_ids,
+        )
 
-        if not partnership:
+        found_ids = set(partnerships.values_list('pk', flat=True))
+        missing = set(partnership_ids) - found_ids
+        if missing:
             return Response(
-                {'error': 'Partnership not found.'},
+                {'error': f'Partnerships not found: {sorted(missing)}'},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if partnership.status == PartnershipStatus.PENDING:
-            return Response(
-                {'error': 'Cannot send invites to a pending partnership.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        for partnership in partnerships:
+            if partnership.status == PartnershipStatus.PENDING:
+                return Response(
+                    {'error': 'Cannot send invites to a pending partnership.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        recipient = _get_partner_user(partnership, request.user)
-
-        invite = EventInvite.objects.create(
-            sender=request.user,
-            recipient=recipient,
-            partnership=partnership,
-            title=serializer.validated_data['title'],
-            description=serializer.validated_data['description'],
-            start_time=serializer.validated_data['start_time'],
-            end_time=serializer.validated_data['end_time'],
-        )
+        invites = []
+        with transaction.atomic():
+            for partnership in partnerships:
+                recipient = _get_partner_user(partnership, request.user)
+                invite = EventInvite.objects.create(
+                    sender=request.user,
+                    recipient=recipient,
+                    partnership=partnership,
+                    title=serializer.validated_data['title'],
+                    description=serializer.validated_data['description'],
+                    start_time=serializer.validated_data['start_time'],
+                    end_time=serializer.validated_data['end_time'],
+                )
+                invites.append(invite)
 
         return Response(
-            EventInviteSerializer(invite).data,
+            EventInviteSerializer(invites, many=True).data,
             status=status.HTTP_201_CREATED,
         )
 

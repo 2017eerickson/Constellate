@@ -49,7 +49,7 @@ class EventInviteSerializer(serializers.ModelSerializer):
 
 
 class CreateInviteSerializer(serializers.Serializer):
-    partnership_id = serializers.IntegerField()
+    partnership_ids = serializers.ListField(child=serializers.IntegerField(), min_length=1)
     title = serializers.CharField(max_length=255)
     description = serializers.CharField(required=False, default='')
     start_time = serializers.DateTimeField()
