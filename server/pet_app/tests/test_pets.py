@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from gamification_app.models import Stardust, StardustTransaction
 from pet_app.models import OwnedPetItem, Pet
 from pet_app.pet_options import DEFAULTS
 
@@ -301,3 +302,93 @@ class PetPermissionTests(TestCase):
             {'type': 'feed'},
         )
         self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
+
+
+# ---------------------------------------------------------------------------
+# Purchase — POST /api/v1/pets/<partnership_id>/purchase/
+# ---------------------------------------------------------------------------
+class PetPurchaseTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.alice = create_user(email='alice@example.com')
+        self.bob = create_user(email='bob@example.com')
+        self.partnership = create_active_partnership(self.alice, self.bob)
+        self.pet = _make_pet(self.partnership)
+        self.stardust = Stardust.objects.get(partnership=self.partnership)
+        self.stardust.total = 500
+        self.stardust.save()
+        self.client.force_authenticate(user=self.alice)
+        self.url = f'/api/v1/pets/{self.partnership.pk}/purchase/'
+
+    def test_successful_purchase(self):
+        """Buying a fur deducts stardust and creates an OwnedPetItem."""
+        resp = self.client.post(self.url, {'item_type': 'fur', 'item_id': 'lilac'})
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.stardust.refresh_from_db()
+        self.assertEqual(self.stardust.total, 450)
+        self.assertTrue(
+            OwnedPetItem.objects.filter(
+                partnership=self.partnership, item_type='fur', item_id='lilac',
+            ).exists()
+        )
+
+    def test_insufficient_stardust(self):
+        """Purchase fails when balance is too low."""
+        self.stardust.total = 10
+        self.stardust.save()
+        resp = self.client.post(self.url, {'item_type': 'fur', 'item_id': 'lilac'})
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('insufficient', resp.data['error'].lower())
+
+    def test_duplicate_purchase_rejected(self):
+        """Cannot buy the same item twice — returns 409."""
+        OwnedPetItem.objects.create(
+            partnership=self.partnership, item_type='fur',
+            item_id='lilac', purchased_by=self.alice,
+        )
+        resp = self.client.post(self.url, {'item_type': 'fur', 'item_id': 'lilac'})
+        self.assertEqual(resp.status_code, status.HTTP_409_CONFLICT)
+
+    def test_default_item_rejected(self):
+        """Cannot purchase an item that is free by default."""
+        resp = self.client.post(self.url, {'item_type': 'fur', 'item_id': 'tuxedo'})
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('free', resp.data['error'].lower())
+
+    def test_invalid_item_type_rejected(self):
+        """Invalid item_type returns 400."""
+        resp = self.client.post(self.url, {'item_type': 'wings', 'item_id': 'angel'})
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_missing_item_id_rejected(self):
+        """Missing item_id returns 400."""
+        resp = self.client.post(self.url, {'item_type': 'fur'})
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_stardust_transaction_created(self):
+        """A StardustTransaction record is logged on purchase."""
+        self.client.post(self.url, {'item_type': 'eyes', 'item_id': 'blue'})
+        txn = StardustTransaction.objects.filter(
+            partnership=self.partnership, reason='pet_item_purchase',
+        ).first()
+        self.assertIsNotNone(txn)
+        self.assertEqual(txn.amount, -50)
+
+
+# ---------------------------------------------------------------------------
+# Unauthenticated — all endpoints require login
+# ---------------------------------------------------------------------------
+class PetUnauthenticatedTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.alice = create_user(email='alice@example.com')
+        self.bob = create_user(email='bob@example.com')
+        self.partnership = create_active_partnership(self.alice, self.bob)
+
+    def test_unauthenticated_returns_401(self):
+        """All pet endpoints reject unauthenticated requests."""
+        url = f'/api/v1/pets/{self.partnership.pk}/'
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.client.post(url, {'species': 'cat'}).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.client.post(f'{url}interact/', {'type': 'feed'}).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.client.post(f'{url}purchase/', {'item_type': 'fur', 'item_id': 'lilac'}).status_code, status.HTTP_401_UNAUTHORIZED)
