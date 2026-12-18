@@ -1,9 +1,15 @@
 import React from 'react';
 import { Circle, Ellipse, G, Line, Path } from 'react-native-svg';
+import Animated from 'react-native-reanimated';
 
 const OUTLINE = '#1E1A2E';
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-export function ShipBack() {
+interface ShipBackProps {
+  antennaProps?: any;
+}
+
+export function ShipBack({ antennaProps }: ShipBackProps = {}) {
   return (
     <G testID="ship-back" stroke={OUTLINE} strokeWidth={6} strokeLinejoin="round" strokeLinecap="round">
       {/* Hull */}
@@ -16,10 +22,14 @@ export function ShipBack() {
       {/* Deck */}
       <Ellipse testID="deck" cx={400} cy={560} rx={262} ry={36} fill="#A795DB" />
 
-      {/* Antenna */}
+      {/* Antenna with animated light */}
       <G testID="antenna">
         <Line x1={400} y1={184} x2={400} y2={120} />
-        <Circle testID="antenna-light" cx={400} cy={106} r={15} fill="#7ED68A" />
+        {antennaProps ? (
+          <AnimatedCircle testID="antenna-light" cx={400} cy={106} r={15} animatedProps={antennaProps} />
+        ) : (
+          <Circle testID="antenna-light" cx={400} cy={106} r={15} fill="#7ED68A" />
+        )}
       </G>
 
       {/* Sprouts */}
