@@ -1,0 +1,159 @@
+{
+  "coordinateSpace": {
+    "viewBox": "50 80 700 680",
+    "note": "Every pet, ship and accessory file shares this space, so layers line up with no offsets."
+  },
+  "defaults": {
+    "cat": {
+      "fur": "tuxedo",
+      "eyes": "green"
+    },
+    "dog": {
+      "fur": "golden",
+      "eyes": "green"
+    }
+  },
+  "fur": {
+    "cat": [
+      {
+        "id": "orange-tabby",
+        "label": "Orange tabby",
+        "furMain": "#E8954F",
+        "furLight": "#FFF1DC"
+      },
+      {
+        "id": "tuxedo",
+        "label": "Tuxedo",
+        "furMain": "#2E2B3D",
+        "furLight": "#F4F2F8"
+      },
+      {
+        "id": "white",
+        "label": "White",
+        "furMain": "#FBF9FD",
+        "furLight": "#E9E3F2"
+      },
+      {
+        "id": "black",
+        "label": "Black",
+        "furMain": "#2E2B3D",
+        "furLight": "#4A4560"
+      },
+      {
+        "id": "lilac",
+        "label": "Lilac",
+        "furMain": "#A68FD6",
+        "furLight": "#F7F2FF"
+      }
+    ],
+    "dog": [
+      {
+        "id": "golden",
+        "label": "Golden",
+        "furMain": "#E6B45C",
+        "furLight": "#FFF6E0",
+        "furDark": "#B9822E"
+      },
+      {
+        "id": "chocolate",
+        "label": "Chocolate",
+        "furMain": "#7A4E2E",
+        "furLight": "#E9CFB0",
+        "furDark": "#4E2F1B"
+      },
+      {
+        "id": "black-and-white",
+        "label": "Black and white",
+        "furMain": "#2E2B3D",
+        "furLight": "#F4F2F8",
+        "furDark": "#1E1A2E"
+      },
+      {
+        "id": "white",
+        "label": "White",
+        "furMain": "#FBF9FD",
+        "furLight": "#E9E3F2",
+        "furDark": "#D8CDE8"
+      },
+      {
+        "id": "lilac",
+        "label": "Lilac",
+        "furMain": "#A68FD6",
+        "furLight": "#F7F2FF",
+        "furDark": "#7E66B8"
+      }
+    ]
+  },
+  "eyes": [
+    {
+      "id": "blue",
+      "label": "Blue",
+      "iris": "#4FA3E8"
+    },
+    {
+      "id": "green",
+      "label": "Green",
+      "iris": "#5CC36E"
+    },
+    {
+      "id": "brown",
+      "label": "Brown",
+      "iris": "#9A6638"
+    },
+    {
+      "id": "gold",
+      "label": "Gold",
+      "iris": "#E8B840"
+    }
+  ],
+  "accessories": [
+    {
+      "id": "striped-beanie",
+      "label": "Striped beanie",
+      "slot": "head",
+      "file": "accessories/striped-beanie.svg"
+    },
+    {
+      "id": "top-hat",
+      "label": "Top hat",
+      "slot": "head",
+      "file": "accessories/top-hat.svg"
+    },
+    {
+      "id": "pilot-goggles",
+      "label": "Pilot goggles",
+      "slot": "head",
+      "file": "accessories/pilot-goggles.svg"
+    },
+    {
+      "id": "space-helmet",
+      "label": "Space helmet",
+      "slot": "head",
+      "file": "accessories/space-helmet.svg"
+    },
+    {
+      "id": "checkered-bandana",
+      "label": "Checkered bandana",
+      "slot": "neck",
+      "file": "accessories/checkered-bandana.svg"
+    },
+    {
+      "id": "tie",
+      "label": "Tie",
+      "slot": "neck",
+      "file": "accessories/tie.svg"
+    },
+    {
+      "id": "star-collar",
+      "label": "Star collar",
+      "slot": "neck",
+      "file": "accessories/star-collar.svg"
+    },
+    {
+      "id": "sweater",
+      "label": "Sweater",
+      "slot": "neck",
+      "file": "accessories/sweater.svg"
+    }
+  ]
+}

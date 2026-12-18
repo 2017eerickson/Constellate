@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 80 700 680" width="700" height="680">
+<title>checkered-bandana (neck slot)</title>
+<defs><pattern id="bandana-check" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#FFFFFF"/><rect width="7" height="7" fill="#1E1A2E"/><rect x="7" y="7" width="7" height="7" fill="#1E1A2E"/></pattern></defs>
+<g id="checkered-bandana" data-slot="neck" stroke="#1E1A2E" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><polygon points="355,428 445,428 400,471" fill="url(#bandana-check)"/></g>
+</svg>

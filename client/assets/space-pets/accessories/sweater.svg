@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 80 700 680" width="700" height="680">
+<title>sweater (neck slot)</title>
+<defs><pattern id="sweater-stripes" width="10" height="12" patternUnits="userSpaceOnUse"><rect width="10" height="12" fill="#FFFFFF"/><rect width="10" height="6" fill="#1E1A2E"/></pattern></defs>
+<g id="sweater" data-slot="neck" stroke="#1E1A2E" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><path d="M344 528 C334 474 354 424 400 424 C446 424 466 474 456 528 Z" fill="url(#sweater-stripes)"/><rect x="366" y="418" width="68" height="14" rx="7" fill="#1E1A2E"/><rect x="338" y="516" width="124" height="16" rx="8" fill="#1E1A2E"/><path d="M400 452 l5 10 11 1 -8 7 3 11 -11 -6 -11 6 3 -11 -8 -7 11 -1z" fill="#FFD166" stroke-width="3"/></g>
+</svg>
