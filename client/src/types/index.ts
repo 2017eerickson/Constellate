@@ -171,6 +171,50 @@ export interface PurchaseResponse {
   stardust_balance: number;
 }
 
+// --- Pet types ---
+
+export type PetStatus = 'happy' | 'hungry' | 'sad';
+export type PetInteractionType = 'feed' | 'play' | 'pet';
+
+export interface Pet {
+  id: number;
+  partnership: number;
+  species: 'cat' | 'dog';
+  name: string;
+  fur: string;
+  eyes: string;
+  head_accessory: string | null;
+  neck_accessory: string | null;
+  status: PetStatus;
+  last_fed_at: string | null;
+  last_played_at: string | null;
+  last_petted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PetCatalogItem {
+  id: string;
+  label: string;
+  item_type: 'fur' | 'eyes' | 'head_accessory' | 'neck_accessory';
+  price: number;
+  is_owned: boolean;
+  colors?: Record<string, string>;
+}
+
+export interface PetCatalog {
+  fur: PetCatalogItem[];
+  eyes: PetCatalogItem[];
+  head_accessory: PetCatalogItem[];
+  neck_accessory: PetCatalogItem[];
+}
+
+export interface PetPurchaseResponse {
+  stardust_balance: number;
+  item_type: string;
+  item_id: string;
+}
+
 export interface AuthContextType {
   user: User | null;
   isLoading: boolean;

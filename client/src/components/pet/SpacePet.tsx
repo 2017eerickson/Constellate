@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Polygon } from 'react-native-svg';
 import Animated, {
   Easing,
   interpolateColor,
+  runOnJS,
   useAnimatedProps,
   useSharedValue,
   withDelay,
@@ -14,7 +15,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import {
-  type AccessoryId,
   type EyeId,
   type FurId,
   type HeadAccessoryId,
@@ -26,17 +26,17 @@ import {
 } from '../../data/petOptions';
 import { ACCESSORIES } from './accessories';
 import { ShipBack, ShipFront } from './Ship';
+import LottieEffect, { type EffectName } from './LottieEffect';
 
 // --- Animated SVG primitives ---
 const AnimatedG = Animated.createAnimatedComponent(G);
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 // --- Constants ---
 const OUTLINE = '#1E1A2E';
 const VIEW_BOX = '50 80 700 680';
 const ASPECT = 700 / 680;
 
-// Pivot points for rotation/scale animations (from PLAN.md)
+// Pivot points from PLAN.md
 const PIVOTS = {
   cat: { tail: { x: 462, y: 530 }, earL: { x: 368, y: 336 }, earR: { x: 432, y: 336 } },
   dog: { tail: { x: 458, y: 527 }, earL: { x: 346, y: 334 }, earR: { x: 454, y: 334 } },
@@ -89,7 +89,10 @@ export default function SpacePet({
     return () => sub.remove();
   }, []);
 
-  // --- Shared animation values ---
+  // --- Lottie effect state ---
+  const [activeEffect, setActiveEffect] = useState<EffectName | null>(null);
+
+  // --- Shared animation values (idle) ---
   const shipBob = useSharedValue(0);
   const tailAngle = useSharedValue(0);
   const bodyScaleY = useSharedValue(1);
@@ -97,7 +100,23 @@ export default function SpacePet({
   const antennaProgress = useSharedValue(0);
   const blinkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // --- Start idle loops ---
+  // --- Shared animation values (actions) ---
+  const headRotation = useSharedValue(0);
+  const petTranslateY = useSharedValue(0);
+
+  // --- Idle animation loops ---
+  const scheduleBlink = useCallback(() => {
+    const delay = 3000 + Math.random() * 3000;
+    blinkScaleY.value = withDelay(
+      delay,
+      withSequence(
+        withTiming(0.1, { duration: 80 }),
+        withTiming(1, { duration: 120 }),
+      ),
+    );
+    blinkTimer.current = setTimeout(scheduleBlink, delay + 200);
+  }, []);
+
   const startIdle = useCallback(() => {
     // Ship bob: ±8px over 4s
     shipBob.value = withRepeat(
@@ -136,21 +155,123 @@ export default function SpacePet({
       -1, true,
     );
 
-    // Blink every 3-6s (random delay, quick close-open)
-    const scheduleBlink = () => {
-      const delay = 3000 + Math.random() * 3000;
-      blinkScaleY.value = withDelay(
-        delay,
-        withSequence(
-          withTiming(0.1, { duration: 80 }),
-          withTiming(1, { duration: 120 }),
-        ),
-      );
-      blinkTimer.current = setTimeout(scheduleBlink, delay + 200);
-    };
+    // Random blink every 3-6s
     scheduleBlink();
-  }, [species]);
+  }, [species, scheduleBlink]);
 
+  // --- Action animations ---
+  const playFeedAction = useCallback(() => {
+    // Show food effect
+    setActiveEffect('food-bowl');
+
+    // Head dips 10° toward food, 3 quick chews, eyes squint
+    headRotation.value = withSequence(
+      withTiming(10, { duration: 300 }),
+      // 3 chews — small head nods
+      withTiming(8, { duration: 150 }),
+      withTiming(12, { duration: 150 }),
+      withTiming(8, { duration: 150 }),
+      withTiming(12, { duration: 150 }),
+      withTiming(8, { duration: 150 }),
+      withTiming(12, { duration: 150 }),
+      // Eyes squint happily
+      withDelay(100, withTiming(0, { duration: 400 })),
+    );
+    blinkScaleY.value = withSequence(
+      withTiming(0.3, { duration: 200 }),
+      withDelay(1200, withTiming(1, { duration: 200 })),
+    );
+    // Show crumbs after eating
+    setTimeout(() => setActiveEffect('crumbs'), 1200);
+  }, []);
+
+  const playPlayAction = useCallback(() => {
+    // Show ball bouncing
+    setActiveEffect('ball');
+
+    // Pet hops: translateY -24px with squash on landing
+    petTranslateY.value = withSequence(
+      withTiming(-24, { duration: 250, easing: Easing.out(Easing.ease) }),
+      withTiming(4, { duration: 150, easing: Easing.in(Easing.ease) }),
+      withTiming(0, { duration: 100 }),
+      // Second hop
+      withTiming(-16, { duration: 200, easing: Easing.out(Easing.ease) }),
+      withTiming(3, { duration: 120, easing: Easing.in(Easing.ease) }),
+      withTiming(0, { duration: 80 }),
+    );
+
+    // Tail wags fast: ±20° at 0.25s
+    tailAngle.value = withSequence(
+      ...Array.from({ length: 8 }, () => [
+        withTiming(20, { duration: 125 }),
+        withTiming(-20, { duration: 125 }),
+      ]).flat(),
+      withTiming(0, { duration: 200 }),
+    );
+
+    // Show sparkles after hop
+    setTimeout(() => setActiveEffect('sparkles'), 1200);
+  }, []);
+
+  const playPetAction = useCallback(() => {
+    // Show hearts
+    setActiveEffect('hearts');
+
+    // Head tilts 8°, eyes close (held), tail slow and happy
+    headRotation.value = withSequence(
+      withTiming(8, { duration: 400, easing: Easing.inOut(Easing.ease) }),
+      withDelay(1600, withTiming(0, { duration: 400 })),
+    );
+
+    // Eyes close and hold
+    blinkScaleY.value = withSequence(
+      withTiming(0.1, { duration: 200 }),
+      withDelay(1800, withTiming(1, { duration: 200 })),
+    );
+
+    // Tail goes slow and happy: ±12° at 1s period
+    tailAngle.value = withSequence(
+      ...Array.from({ length: 3 }, () => [
+        withTiming(12, { duration: 500, easing: Easing.inOut(Easing.ease) }),
+        withTiming(-12, { duration: 500, easing: Easing.inOut(Easing.ease) }),
+      ]).flat(),
+      withTiming(0, { duration: 300 }),
+    );
+  }, []);
+
+  // --- Handle action prop changes ---
+  const actionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!action || reduceMotion) return;
+
+    // Stop blink timer during action
+    if (blinkTimer.current) clearTimeout(blinkTimer.current);
+
+    const durations: Record<PetAction, number> = { feed: 2000, play: 2000, pet: 2500 };
+    const players: Record<PetAction, () => void> = {
+      feed: playFeedAction,
+      play: playPlayAction,
+      pet: playPetAction,
+    };
+
+    players[action]();
+
+    // Return to idle after action duration
+    actionTimer.current = setTimeout(() => {
+      setActiveEffect(null);
+      headRotation.value = 0;
+      petTranslateY.value = 0;
+      startIdle();
+      onActionEnd?.();
+    }, durations[action]);
+
+    return () => {
+      if (actionTimer.current) clearTimeout(actionTimer.current);
+    };
+  }, [action]);
+
+  // --- Start/stop idle based on reduce motion ---
   useEffect(() => {
     if (reduceMotion) {
       shipBob.value = 0;
@@ -158,7 +279,9 @@ export default function SpacePet({
       bodyScaleY.value = 1;
       blinkScaleY.value = 1;
       antennaProgress.value = 0;
-    } else {
+      headRotation.value = 0;
+      petTranslateY.value = 0;
+    } else if (!action) {
       startIdle();
     }
     return () => {
@@ -167,6 +290,8 @@ export default function SpacePet({
       cancelAnimation(bodyScaleY);
       cancelAnimation(blinkScaleY);
       cancelAnimation(antennaProgress);
+      cancelAnimation(headRotation);
+      cancelAnimation(petTranslateY);
       if (blinkTimer.current) clearTimeout(blinkTimer.current);
     };
   }, [reduceMotion, startIdle]);
@@ -183,11 +308,20 @@ export default function SpacePet({
     originY: tailPivot.y,
   }));
 
-  // Body breathe — scale around body center (~400, 490)
   const bodyProps = useAnimatedProps(() => ({
     scaleY: bodyScaleY.value,
     originX: 400,
     originY: 490,
+  }));
+
+  const headProps = useAnimatedProps(() => ({
+    rotation: headRotation.value,
+    originX: PIVOTS.head.x,
+    originY: PIVOTS.head.y,
+  }));
+
+  const petProps = useAnimatedProps(() => ({
+    y: petTranslateY.value,
   }));
 
   const eyeLCenter = species === 'cat' ? PIVOTS.catEyeL : PIVOTS.dogEyeL;
@@ -211,41 +345,48 @@ export default function SpacePet({
   const height = size / ASPECT;
 
   return (
-    <Svg viewBox={VIEW_BOX} width={size} height={height}>
-      <AnimatedG animatedProps={shipProps}>
-        {/* Layer 1: Ship back */}
-        {inShip && <ShipBack antennaProps={antennaProps} />}
+    <View style={{ width: size, height }}>
+      <Svg viewBox={VIEW_BOX} width={size} height={height}>
+        <AnimatedG animatedProps={shipProps}>
+          {/* Layer 1: Ship back */}
+          {inShip && <ShipBack antennaProps={antennaProps} />}
 
-        {/* Layer 2: Pet */}
-        <G testID="pet" stroke={OUTLINE} strokeWidth={6} strokeLinejoin="round" strokeLinecap="round">
-          {species === 'cat' ? (
-            <CatShapes
-              furMain={furMain} furLight={furLight} eyeIris={eyeIris}
-              tailProps={tailProps} bodyProps={bodyProps}
-              eyeLProps={eyeLProps} eyeRProps={eyeRProps}
-              headAccessory={HeadAccessory && <HeadAccessory />}
-              neckAccessory={NeckAccessory && <NeckAccessory />}
-            />
-          ) : (
-            <DogShapes
-              furMain={furMain} furLight={furLight} furDark={furDark} eyeIris={eyeIris}
-              tailProps={tailProps} bodyProps={bodyProps}
-              eyeLProps={eyeLProps} eyeRProps={eyeRProps}
-              headAccessory={HeadAccessory && <HeadAccessory />}
-              neckAccessory={NeckAccessory && <NeckAccessory />}
-            />
-          )}
-        </G>
+          {/* Layer 2: Pet (with hop translateY) */}
+          <AnimatedG animatedProps={petProps}>
+            <G testID="pet" stroke={OUTLINE} strokeWidth={6} strokeLinejoin="round" strokeLinecap="round">
+              {species === 'cat' ? (
+                <CatShapes
+                  furMain={furMain} furLight={furLight} eyeIris={eyeIris}
+                  tailProps={tailProps} bodyProps={bodyProps} headProps={headProps}
+                  eyeLProps={eyeLProps} eyeRProps={eyeRProps}
+                  headAccessory={HeadAccessory && <HeadAccessory />}
+                  neckAccessory={NeckAccessory && <NeckAccessory />}
+                />
+              ) : (
+                <DogShapes
+                  furMain={furMain} furLight={furLight} furDark={furDark} eyeIris={eyeIris}
+                  tailProps={tailProps} bodyProps={bodyProps} headProps={headProps}
+                  eyeLProps={eyeLProps} eyeRProps={eyeRProps}
+                  headAccessory={HeadAccessory && <HeadAccessory />}
+                  neckAccessory={NeckAccessory && <NeckAccessory />}
+                />
+              )}
+            </G>
+          </AnimatedG>
 
-        {/* Layer 3: Ship front (dome) */}
-        {inShip && <ShipFront />}
-      </AnimatedG>
-    </Svg>
+          {/* Layer 3: Ship front (dome) */}
+          {inShip && <ShipFront />}
+        </AnimatedG>
+      </Svg>
+
+      {/* Lottie effects overlay */}
+      <LottieEffect effect={activeEffect} size={size} onComplete={() => setActiveEffect(null)} />
+    </View>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Cat shapes (rendered inside the pet G with animated wrappers)
+// Cat shapes with animated wrappers for tail, body, head, and eyes
 // ---------------------------------------------------------------------------
 interface CatShapesProps {
   furMain: string;
@@ -253,6 +394,7 @@ interface CatShapesProps {
   eyeIris: string;
   tailProps: any;
   bodyProps: any;
+  headProps: any;
   eyeLProps: any;
   eyeRProps: any;
   headAccessory?: React.ReactNode;
@@ -261,7 +403,7 @@ interface CatShapesProps {
 
 function CatShapes({
   furMain, furLight, eyeIris,
-  tailProps, bodyProps, eyeLProps, eyeRProps,
+  tailProps, bodyProps, headProps, eyeLProps, eyeRProps,
   headAccessory, neckAccessory,
 }: CatShapesProps) {
   return (
@@ -284,8 +426,8 @@ function CatShapes({
       <Ellipse cx={378} cy={556} rx={20} ry={12} fill={furLight} />
       <Ellipse cx={422} cy={556} rx={20} ry={12} fill={furLight} />
 
-      {/* Head */}
-      <G testID="head">
+      {/* Head — animated tilt */}
+      <AnimatedG testID="head" animatedProps={headProps}>
         <G testID="ear-left">
           <Polygon points="345,350 350,278 392,322" fill={furMain} />
           <Polygon points="358,330 360,298 380,320" fill={furLight} strokeWidth={3} />
@@ -318,13 +460,13 @@ function CatShapes({
         <Path d="M350 386 l-34 -6 M350 396 l-32 6 M450 386 l34 -6 M450 396 l32 6" fill="none" strokeWidth={3} />
 
         <G testID="slot-head">{headAccessory}</G>
-      </G>
+      </AnimatedG>
     </>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Dog shapes (rendered inside the pet G with animated wrappers)
+// Dog shapes with animated wrappers for tail, body, head, and eyes
 // ---------------------------------------------------------------------------
 interface DogShapesProps {
   furMain: string;
@@ -333,6 +475,7 @@ interface DogShapesProps {
   eyeIris: string;
   tailProps: any;
   bodyProps: any;
+  headProps: any;
   eyeLProps: any;
   eyeRProps: any;
   headAccessory?: React.ReactNode;
@@ -341,7 +484,7 @@ interface DogShapesProps {
 
 function DogShapes({
   furMain, furLight, furDark, eyeIris,
-  tailProps, bodyProps, eyeLProps, eyeRProps,
+  tailProps, bodyProps, headProps, eyeLProps, eyeRProps,
   headAccessory, neckAccessory,
 }: DogShapesProps) {
   return (
@@ -363,8 +506,8 @@ function DogShapes({
       <Ellipse cx={378} cy={556} rx={20} ry={12} fill={furLight} />
       <Ellipse cx={422} cy={556} rx={20} ry={12} fill={furLight} />
 
-      {/* Head */}
-      <G testID="head">
+      {/* Head — animated tilt */}
+      <AnimatedG testID="head" animatedProps={headProps}>
         <Ellipse cx={400} cy={368} rx={66} ry={62} fill={furMain} />
 
         <Path testID="ear-left" d="M342 330 C312 340 304 400 322 426 C334 440 350 420 352 396 Z" fill={furDark} />
@@ -391,7 +534,7 @@ function DogShapes({
         <Path d="M400 390 v9 M386 400 q14 10 28 0" fill="none" strokeWidth={3.5} />
 
         <G testID="slot-head">{headAccessory}</G>
-      </G>
+      </AnimatedG>
     </>
   );
 }
