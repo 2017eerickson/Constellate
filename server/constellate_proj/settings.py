@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'gamification_app',
     'connection_activities_app',
     'calendar_app',
+    'pet_app',
 ]
 
 AUTH_USER_MODEL = 'user_app.User'

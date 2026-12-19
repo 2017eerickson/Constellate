@@ -8,4 +8,5 @@ urlpatterns = [
     path('api/v1/activities/', include('connection_activities_app.urls')),
     path('api/v1/calendar/', include('calendar_app.urls')),
     path('api/v1/shop/', include('gamification_app.urls')),
+    path('api/v1/pets/', include('pet_app.urls')),
 ]

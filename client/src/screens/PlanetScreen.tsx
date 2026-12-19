@@ -24,6 +24,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { getPartnerships } from '../services/partnerships';
 import { getMoods, setMood, sendAffection, getAffectionCooldown, getAffections, readAffection, markMoodRead, getUnreadCounts } from '../services/activities';
 import { getLoadout } from '../services/shop';
+import { getPet } from '../services/pets';
 import { useAuth } from '../context/AuthContext';
 import { colors } from '../styles/colors';
 import { moderateScale } from '../styles/scale';
@@ -33,7 +34,10 @@ import AffectionReceivedPopup from '../components/AffectionReceivedPopup';
 import ActivityPopup from '../components/ActivityPopup';
 import { PlanetSkiaElements, PlanetSpinOverlay, PlanetAccessoryElements } from '../components/PlanetView';
 import SkinShopOverlay from '../components/SkinShopOverlay';
-import type { Partnership, Affection, AffectionType, SkinLoadout } from '../types';
+import PetCreateModal from '../components/PetCreateModal';
+import { SpacePet } from '../components/pet';
+import type { Partnership, Pet, Affection, AffectionType, SkinLoadout } from '../types';
+import type { EyeId, FurId, HeadAccessoryId, NeckAccessoryId } from '../data/petOptions';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const PLANET_RADIUS = SCREEN_W * 0.22;
@@ -50,9 +54,21 @@ const ORBIT_R_Y = PLANET_CY + ORBIT_RADIUS * SIN45;
 const ORBIT_L_X = PLANET_CX - ORBIT_RADIUS * COS45;
 const ORBIT_L_Y = PLANET_CY - ORBIT_RADIUS * SIN45;
 
+// Pet orbit position: bottom of orbit circle
+const PET_ORBIT_X = PLANET_CX;
+const PET_ORBIT_Y = PLANET_CY + ORBIT_RADIUS;
+const PET_ORBIT_SIZE = moderateScale(56);
+
+const PET_STATUS_CONFIG: Record<string, { label: string; color: string }> = {
+  happy: { label: 'Happy', color: '#7ED68A' },
+  hungry: { label: 'Hungry', color: '#E8B840' },
+  sad: { label: 'Sad', color: '#E87040' },
+};
+
 type MainStackParamList = {
   Planet: { partnershipId: number };
   Journal: { partnershipId: number; partnerName: string; currentStreakCount: number; currentStardust: number };
+  PetHome: { partnershipId: number };
 };
 
 const EMPTY_LOADOUT: SkinLoadout = {
@@ -85,6 +101,12 @@ export default function PlanetScreen() {
   const pendingStreakRef = useRef<boolean>(false);
   const [loadout, setLoadout] = useState<SkinLoadout>(EMPTY_LOADOUT);
   const [shopVisible, setShopVisible] = useState(false);
+  const [pet, setPet] = useState<Pet | null>(null);
+  const [noPet, setNoPet] = useState(false);
+  const [petCreateVisible, setPetCreateVisible] = useState(false);
+  const [petTooltipVisible, setPetTooltipVisible] = useState(false);
+  const petTooltipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPetTap = useRef<number>(0);
 
   // Pulse animation for unseen mood glow
   const partnerPulse = useSharedValue(0);
@@ -114,6 +136,7 @@ export default function PlanetScreen() {
   useEffect(() => {
     return () => {
       if (tooltipTimer.current) clearTimeout(tooltipTimer.current);
+      if (petTooltipTimer.current) clearTimeout(petTooltipTimer.current);
     };
   }, []);
 
@@ -148,6 +171,15 @@ export default function PlanetScreen() {
     getLoadout(partnershipId)
       .then(setLoadout)
       .catch(() => {});
+
+    getPet(partnershipId)
+      .then(setPet)
+      .catch((err) => {
+        if (err?.response?.status === 404) {
+          setNoPet(true);
+          setPetCreateVisible(true);
+        }
+      });
   }, [partnershipId, user]);
 
   const DOUBLE_TAP_DELAY = 300;
@@ -168,6 +200,28 @@ export default function PlanetScreen() {
     }
     lastPartnerTap.current = now;
   }, [showPartnerTooltip, partnershipId]);
+
+  const handlePetCreated = useCallback((newPet: Pet) => {
+    setPet(newPet);
+    setNoPet(false);
+    setPetCreateVisible(false);
+  }, []);
+
+  const handlePetPress = useCallback(() => {
+    const now = Date.now();
+    if (now - lastPetTap.current < DOUBLE_TAP_DELAY) {
+      // Double tap — navigate to PetHome
+      setPetTooltipVisible(false);
+      if (petTooltipTimer.current) clearTimeout(petTooltipTimer.current);
+      navigation.navigate('PetHome', { partnershipId });
+    } else {
+      // Single tap — show pet status tooltip
+      if (petTooltipTimer.current) clearTimeout(petTooltipTimer.current);
+      setPetTooltipVisible(true);
+      petTooltipTimer.current = setTimeout(() => setPetTooltipVisible(false), 3000);
+    }
+    lastPetTap.current = now;
+  }, [partnershipId, navigation]);
 
   const handleAffectionSend = useCallback(async (type: AffectionType) => {
     try {
@@ -390,6 +444,36 @@ export default function PlanetScreen() {
         </View>
       )}
 
+      {/* Orbit pet */}
+      {pet && (
+        <Pressable
+          testID="orbit-pet"
+          style={styles.orbitPet}
+          onPress={handlePetPress}
+          accessibilityLabel={`${pet.name}, ${pet.status}. Double tap to open.`}
+        >
+          <SpacePet
+            species={pet.species}
+            fur={pet.fur as FurId}
+            eyes={pet.eyes as EyeId}
+            head={pet.head_accessory as HeadAccessoryId | null}
+            neck={pet.neck_accessory as NeckAccessoryId | null}
+            inShip
+            size={PET_ORBIT_SIZE}
+          />
+        </Pressable>
+      )}
+
+      {/* Pet status tooltip */}
+      {petTooltipVisible && pet && (
+        <View testID="pet-tooltip" style={styles.petTooltip}>
+          <Text style={styles.petTooltipName}>{pet.name}</Text>
+          <Text style={[styles.petTooltipStatus, { color: PET_STATUS_CONFIG[pet.status]?.color ?? '#7ED68A' }]}>
+            {PET_STATUS_CONFIG[pet.status]?.label ?? 'Happy'}
+          </Text>
+        </View>
+      )}
+
       <MoodOverlay
         visible={moodOverlayVisible}
         currentMood={myMood}
@@ -434,6 +518,13 @@ export default function PlanetScreen() {
         onClose={() => setShopVisible(false)}
         onLoadoutChange={handleLoadoutChange}
         onStardustChange={handleStardustChange}
+      />
+
+      <PetCreateModal
+        visible={petCreateVisible}
+        partnershipId={partnershipId}
+        onCreated={handlePetCreated}
+        onClose={() => setPetCreateVisible(false)}
       />
     </View>
   );
@@ -534,5 +625,29 @@ const styles = StyleSheet.create({
     fontSize: moderateScale(13),
     fontWeight: '600',
     textTransform: 'capitalize',
+  },
+  orbitPet: {
+    position: 'absolute',
+    left: PET_ORBIT_X - PET_ORBIT_SIZE / 2,
+    top: PET_ORBIT_Y - PET_ORBIT_SIZE / 2,
+  },
+  petTooltip: {
+    position: 'absolute',
+    left: PET_ORBIT_X - moderateScale(40),
+    top: PET_ORBIT_Y - PET_ORBIT_SIZE / 2 - moderateScale(42),
+    backgroundColor: colors.tooltipBg,
+    paddingHorizontal: moderateScale(12),
+    paddingVertical: moderateScale(6),
+    borderRadius: moderateScale(8),
+    alignItems: 'center',
+  },
+  petTooltipName: {
+    color: colors.white,
+    fontSize: moderateScale(12),
+    fontWeight: '600',
+  },
+  petTooltipStatus: {
+    fontSize: moderateScale(11),
+    fontWeight: '600',
   },
 });

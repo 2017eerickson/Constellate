@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 80 700 680" width="700" height="680">
+<title>dog</title>
+<g stroke="#1E1A2E" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+  <g id="pet">
+    <path id="tail" d="M458 536 C490 530 506 500 500 470 C498 460 486 460 486 472 C488 498 476 514 456 518" class="fur-main" fill="#E6B45C"/>
+    <g id="body">
+      <path d="M338 558 C326 470 352 420 400 420 C448 420 474 470 462 558 Z" class="fur-main" fill="#E6B45C"/>
+      <path id="chest" d="M376 432 Q400 452 424 432 L422 520 Q400 534 378 520 Z" class="fur-light" fill="#FFF6E0" stroke="none"/>
+      <path id="legs" d="M380 470 v40 M420 470 v40" fill="none" stroke-width="4"/>
+      <g id="slot-neck"></g>
+    </g>
+    <ellipse id="paw-left" cx="378" cy="556" rx="20" ry="12" class="fur-light" fill="#FFF6E0"/>
+    <ellipse id="paw-right" cx="422" cy="556" rx="20" ry="12" class="fur-light" fill="#FFF6E0"/>
+    <g id="head">
+      <ellipse id="face" cx="400" cy="368" rx="66" ry="62" class="fur-main" fill="#E6B45C"/>
+      <path id="ear-left" d="M342 330 C312 340 304 400 322 426 C334 440 350 420 352 396 Z" class="fur-dark" fill="#B9822E"/>
+      <path id="ear-right" d="M458 330 C488 340 496 400 478 426 C466 440 450 420 448 396 Z" class="fur-dark" fill="#B9822E"/>
+      <path id="muzzle" d="M366 388 Q366 366 400 366 Q434 366 434 388 Q434 422 400 424 Q366 422 366 388 Z" class="fur-light" fill="#FFF6E0"/>
+      <g id="eyes"><g id="eye-left"><ellipse class="eye-iris" cx="380" cy="356" rx="7" ry="9" fill="#5CC36E" stroke="#1E1A2E" stroke-width="2"/><ellipse id="pupil-left" cx="380" cy="357" rx="2.1" ry="4.0" fill="#1E1A2E" stroke="none"/><circle cx="382.1" cy="352.4" r="2.7" fill="#FFFFFF" stroke="none"/></g><g id="eye-right"><ellipse class="eye-iris" cx="420" cy="356" rx="7" ry="9" fill="#5CC36E" stroke="#1E1A2E" stroke-width="2"/><ellipse id="pupil-right" cx="420" cy="357" rx="2.1" ry="4.0" fill="#1E1A2E" stroke="none"/><circle cx="422.1" cy="352.4" r="2.7" fill="#FFFFFF" stroke="none"/></g></g>
+      <ellipse id="nose" cx="400" cy="382" rx="11" ry="8" fill="#1E1A2E" stroke-width="3"/>
+      <path id="tongue" d="M395 404 q5 20 10 0 z" fill="#F2788F" stroke-width="3"/>
+      <path id="mouth" d="M400 390 v9 M386 400 q14 10 28 0" fill="none" stroke-width="3.5"/>
+      <g id="slot-head"></g>
+    </g>
+  </g>
+</g>
+</svg>

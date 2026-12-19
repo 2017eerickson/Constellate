@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 80 700 680" width="700" height="680">
+<title>cat</title>
+<g stroke="#1E1A2E" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+  <g id="pet">
+    <g id="tail">
+      <path d="M462 540 C540 548 560 480 526 448 C514 438 500 450 508 462 C528 492 510 520 462 522" class="fur-main" fill="#2E2B3D"/>
+      <path id="tail-tip" d="M526 448 C514 438 500 450 508 462 C514 470 528 470 530 456" class="fur-light" fill="#F4F2F8"/>
+    </g>
+    <g id="body">
+      <path d="M338 558 C326 470 352 420 400 420 C448 420 474 470 462 558 Z" class="fur-main" fill="#2E2B3D"/>
+      <path id="chest" d="M378 430 Q400 448 422 430 L420 520 Q400 534 380 520 Z" class="fur-light" fill="#F4F2F8" stroke="none"/>
+      <path id="legs" d="M380 470 v40 M420 470 v40" fill="none" stroke-width="4"/>
+      <g id="slot-neck"></g>
+    </g>
+    <ellipse id="paw-left" cx="378" cy="556" rx="20" ry="12" class="fur-light" fill="#F4F2F8"/>
+    <ellipse id="paw-right" cx="422" cy="556" rx="20" ry="12" class="fur-light" fill="#F4F2F8"/>
+    <g id="head">
+      <g id="ear-left">
+        <polygon points="345,350 350,278 392,322" class="fur-main" fill="#2E2B3D"/>
+        <polygon points="358,330 360,298 380,320" class="fur-light" fill="#F4F2F8" stroke-width="3"/>
+      </g>
+      <g id="ear-right">
+        <polygon points="455,350 450,278 408,322" class="fur-main" fill="#2E2B3D"/>
+        <polygon points="442,330 440,298 420,320" class="fur-light" fill="#F4F2F8" stroke-width="3"/>
+      </g>
+      <ellipse id="face" cx="400" cy="370" rx="68" ry="60" class="fur-main" fill="#2E2B3D"/>
+      <path id="muzzle" d="M352 392 Q360 360 384 372 Q400 382 416 372 Q440 360 448 392 Q440 424 400 426 Q360 424 352 392 Z" class="fur-light" fill="#F4F2F8" stroke="none"/>
+      <path id="forehead-mark" d="M392 322 l8 12 8 -12 Q400 316 392 322 Z" class="fur-light" fill="#F4F2F8" stroke-width="3"/>
+      <g id="eyes"><g id="eye-left"><ellipse class="eye-iris" cx="376" cy="362" rx="8" ry="11" fill="#5CC36E" stroke="#1E1A2E" stroke-width="2"/><ellipse id="pupil-left" cx="376" cy="363" rx="2.4" ry="5.0" fill="#1E1A2E" stroke="none"/><circle cx="378.4" cy="357.6" r="3.0" fill="#FFFFFF" stroke="none"/></g><g id="eye-right"><ellipse class="eye-iris" cx="424" cy="362" rx="8" ry="11" fill="#5CC36E" stroke="#1E1A2E" stroke-width="2"/><ellipse id="pupil-right" cx="424" cy="363" rx="2.4" ry="5.0" fill="#1E1A2E" stroke="none"/><circle cx="426.4" cy="357.6" r="3.0" fill="#FFFFFF" stroke="none"/></g></g>
+      <path id="nose" d="M394 384 h12 l-6 7 z" fill="#1E1A2E" stroke-width="3"/>
+      <path id="mouth" d="M388 396 q6 7 12 0 q6 7 12 0" fill="none" stroke-width="3.5"/>
+      <path id="whiskers" d="M350 386 l-34 -6 M350 396 l-32 6 M450 386 l34 -6 M450 396 l32 6" fill="none" stroke-width="3"/>
+      <g id="slot-head"></g>
+    </g>
+  </g>
+</g>
+</svg>
