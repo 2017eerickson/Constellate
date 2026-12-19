@@ -52,6 +52,20 @@ export default function PetHomeScreen() {
       .catch(() => {});
   }, [partnershipId]);
 
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable
+          style={{ padding: moderateScale(8) }}
+          onPress={() => setShopVisible(true)}
+          accessibilityLabel="Customize pet"
+        >
+          <MaterialCommunityIcons name="palette" size={moderateScale(22)} color={colors.starGlow} />
+        </Pressable>
+      ),
+    });
+  }, [navigation]);
+
   const handleInteract = useCallback(async (type: PetInteractionType) => {
     if (action) return;
     setAction(type as PetAction);
@@ -109,19 +123,10 @@ export default function PetHomeScreen() {
 
       {/* Header */}
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={styles.balanceRow}>
-            <MaterialCommunityIcons name="star-four-points" size={moderateScale(14)} color={colors.starGlow} />
-            <Text style={styles.balanceText}>{partnership?.stardust ?? 0}</Text>
-          </View>
+        <View style={styles.balanceRow}>
+          <MaterialCommunityIcons name="star-four-points" size={moderateScale(14)} color={colors.starGlow} />
+          <Text style={styles.balanceText}>{partnership?.stardust ?? 0}</Text>
         </View>
-        <Pressable
-          style={styles.customizeBtn}
-          onPress={() => setShopVisible(true)}
-          accessibilityLabel="Customize pet"
-        >
-          <MaterialCommunityIcons name="palette" size={moderateScale(22)} color={colors.starGlow} />
-        </Pressable>
       </View>
 
       {/* Pet name + status */}
@@ -209,9 +214,6 @@ const styles = StyleSheet.create({
     paddingTop: SCREEN_H * 0.08,
     paddingHorizontal: moderateScale(20),
   },
-  headerLeft: {
-    gap: moderateScale(4),
-  },
   balanceRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -221,9 +223,6 @@ const styles = StyleSheet.create({
     color: colors.starGlow,
     fontSize: moderateScale(14),
     fontWeight: '600',
-  },
-  customizeBtn: {
-    padding: moderateScale(8),
   },
   nameArea: {
     alignItems: 'center',
