@@ -29,13 +29,28 @@ export async function updatePet(
   return data;
 }
 
+export interface PetInteractionResponse {
+  pet: Pet;
+  stardust_earned: number;
+  stardust_balance: number;
+}
+
 export async function interactWithPet(
   partnershipId: number,
   type: PetInteractionType,
-): Promise<Pet> {
-  const { data } = await apiClient.post<Pet>(
+): Promise<PetInteractionResponse> {
+  const { data } = await apiClient.post<PetInteractionResponse>(
     `/pets/${partnershipId}/interact/`,
     { type },
+  );
+  return data;
+}
+
+export type PetCooldowns = { feed: number; play: number; pet: number };
+
+export async function getPetCooldowns(partnershipId: number): Promise<PetCooldowns> {
+  const { data } = await apiClient.get<PetCooldowns>(
+    `/pets/${partnershipId}/interact/cooldown/`,
   );
   return data;
 }

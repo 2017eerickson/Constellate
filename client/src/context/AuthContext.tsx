@@ -65,9 +65,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setIsNewUser(false);
   }
 
+  function updateUser(u: User) {
+    setUser(u);
+    setIsNewUser(false);
+  }
+
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, isNewUser, signIn, signInWithEmail, register, signOut, completeOnboarding }}
+      value={{ user, isLoading, isNewUser, signIn, signInWithEmail, register, signOut, completeOnboarding, updateUser }}
     >
       {children}
     </AuthContext.Provider>

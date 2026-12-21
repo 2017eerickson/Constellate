@@ -224,4 +224,5 @@ export interface AuthContextType {
   register: (email: string, password: string, firstName: string) => Promise<void>;
   signOut: () => Promise<void>;
   completeOnboarding: (birthday: string, firstName?: string) => Promise<void>;
+  updateUser: (user: User) => void;
 }

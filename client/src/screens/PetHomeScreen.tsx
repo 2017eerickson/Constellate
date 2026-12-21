@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Dimensions, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components';
 import {
@@ -10,17 +10,28 @@ import {
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
-import { getPet, interactWithPet } from '../services/pets';
+import { getPet, getPetCooldowns, interactWithPet } from '../services/pets';
+import type { PetCooldowns } from '../services/pets';
 import { getPartnerships } from '../services/partnerships';
 import { colors } from '../styles/colors';
 import { moderateScale } from '../styles/scale';
 import { SpacePet } from '../components/pet';
 import PetCustomizeOverlay from '../components/PetCustomizeOverlay';
+import ActivityPopup from '../components/ActivityPopup';
 import type { Pet, Partnership, PetInteractionType } from '../types';
 import type { EyeId, FurId, HeadAccessoryId, NeckAccessoryId, PetAction } from '../data/petOptions';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const PET_SIZE = SCREEN_W * 0.75;
+const PET_COOLDOWN_SECONDS = 4 * 60 * 60; // 4 hours
+
+function formatCountdown(totalSeconds: number): string {
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
 
 type PetHomeParams = {
   PetHome: { partnershipId: number };
@@ -41,6 +52,10 @@ export default function PetHomeScreen() {
   const [partnership, setPartnership] = useState<Partnership | null>(null);
   const [action, setAction] = useState<PetAction | null>(null);
   const [shopVisible, setShopVisible] = useState(false);
+  const [stardustPopupVisible, setStardustPopupVisible] = useState(false);
+  const stardustEarnedRef = useRef<number>(0);
+  const pendingStardustRef = useRef<boolean>(false);
+  const [cooldowns, setCooldowns] = useState<PetCooldowns>({ feed: 0, play: 0, pet: 0 });
 
   useEffect(() => {
     getPet(partnershipId).then(setPet).catch(() => {});
@@ -50,22 +65,67 @@ export default function PetHomeScreen() {
         if (found) setPartnership(found);
       })
       .catch(() => {});
+    getPetCooldowns(partnershipId).then(setCooldowns).catch(() => {});
   }, [partnershipId]);
 
+  useEffect(() => {
+    const hasAnyCooldown = cooldowns.feed > 0 || cooldowns.play > 0 || cooldowns.pet > 0;
+    if (!hasAnyCooldown) return;
+    const interval = setInterval(() => {
+      setCooldowns((prev) => {
+        const next = {
+          feed: Math.max(0, prev.feed - 1),
+          play: Math.max(0, prev.play - 1),
+          pet: Math.max(0, prev.pet - 1),
+        };
+        if (next.feed === 0 && next.play === 0 && next.pet === 0) clearInterval(interval);
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [cooldowns.feed > 0, cooldowns.play > 0, cooldowns.pet > 0]);
+
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable
+          style={{ padding: moderateScale(8) }}
+          onPress={() => setShopVisible(true)}
+          accessibilityLabel="Customize pet"
+        >
+          <MaterialCommunityIcons name="palette" size={moderateScale(22)} color={colors.starGlow} />
+        </Pressable>
+      ),
+    });
+  }, [navigation]);
+
   const handleInteract = useCallback(async (type: PetInteractionType) => {
-    if (action) return;
+    if (action || cooldowns[type as keyof PetCooldowns] > 0) return;
     setAction(type as PetAction);
     try {
-      const updated = await interactWithPet(partnershipId, type);
-      setPet(updated);
+      const result = await interactWithPet(partnershipId, type);
+      setPet(result.pet);
+      setPartnership((prev) => prev ? { ...prev, stardust: result.stardust_balance } : prev);
+      stardustEarnedRef.current = result.stardust_earned;
+      pendingStardustRef.current = true;
+      setCooldowns((prev) => ({ ...prev, [type]: PET_COOLDOWN_SECONDS }));
     } catch (err: any) {
-      const msg = err?.response?.data?.error || 'Something went wrong';
-      Alert.alert('Oops', msg);
+      const remaining = err?.response?.data?.remaining_seconds;
+      if (remaining) {
+        setCooldowns((prev) => ({ ...prev, [type]: remaining }));
+      } else {
+        const msg = err?.response?.data?.error || 'Something went wrong';
+        Alert.alert('Oops', msg);
+      }
     }
-  }, [action, partnershipId]);
+  }, [action, partnershipId, cooldowns]);
 
   const handleActionEnd = useCallback(() => {
     setAction(null);
+    if (pendingStardustRef.current) {
+      pendingStardustRef.current = false;
+      setStardustPopupVisible(true);
+    }
   }, []);
 
   const handlePetUpdate = useCallback((updated: Pet) => {
@@ -109,19 +169,10 @@ export default function PetHomeScreen() {
 
       {/* Header */}
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={styles.balanceRow}>
-            <MaterialCommunityIcons name="star-four-points" size={moderateScale(14)} color={colors.starGlow} />
-            <Text style={styles.balanceText}>{partnership?.stardust ?? 0}</Text>
-          </View>
+        <View style={styles.balanceRow}>
+          <MaterialCommunityIcons name="star-four-points" size={moderateScale(14)} color={colors.starGlow} />
+          <Text style={styles.balanceText}>{partnership?.stardust ?? 0}</Text>
         </View>
-        <Pressable
-          style={styles.customizeBtn}
-          onPress={() => setShopVisible(true)}
-          accessibilityLabel="Customize pet"
-        >
-          <MaterialCommunityIcons name="palette" size={moderateScale(22)} color={colors.starGlow} />
-        </Pressable>
       </View>
 
       {/* Pet name + status */}
@@ -154,34 +205,37 @@ export default function PetHomeScreen() {
 
       {/* Action buttons */}
       <View style={styles.actionRow}>
-        <Pressable
-          style={[styles.actionBtn, action && styles.actionBtnDisabled]}
-          onPress={() => handleInteract('feed')}
-          disabled={!!action}
-          accessibilityLabel="Feed pet"
-        >
-          <MaterialCommunityIcons name="food-drumstick" size={moderateScale(24)} color={colors.white} />
-          <Text style={styles.actionLabel}>Feed</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.actionBtn, action && styles.actionBtnDisabled]}
-          onPress={() => handleInteract('play')}
-          disabled={!!action}
-          accessibilityLabel="Play with pet"
-        >
-          <MaterialCommunityIcons name="tennis-ball" size={moderateScale(24)} color={colors.white} />
-          <Text style={styles.actionLabel}>Play</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.actionBtn, action && styles.actionBtnDisabled]}
-          onPress={() => handleInteract('pet')}
-          disabled={!!action}
-          accessibilityLabel="Pet your pet"
-        >
-          <MaterialCommunityIcons name="hand-heart-outline" size={moderateScale(24)} color={colors.white} />
-          <Text style={styles.actionLabel}>Pet</Text>
-        </Pressable>
+        {([
+          { type: 'feed' as const, icon: 'food-drumstick' as const, label: 'Feed' },
+          { type: 'play' as const, icon: 'tennis-ball' as const, label: 'Play' },
+          { type: 'pet' as const, icon: 'hand-heart-outline' as const, label: 'Pet' },
+        ]).map(({ type, icon, label }) => {
+          const onCooldown = cooldowns[type] > 0;
+          const isDisabled = !!action || onCooldown;
+          return (
+            <Pressable
+              key={type}
+              style={[styles.actionBtn, isDisabled && styles.actionBtnDisabled]}
+              onPress={() => handleInteract(type)}
+              disabled={isDisabled}
+              accessibilityLabel={`${label} pet`}
+            >
+              <MaterialCommunityIcons name={icon} size={moderateScale(24)} color={colors.white} />
+              <Text style={styles.actionLabel}>{label}</Text>
+              {onCooldown && (
+                <Text style={styles.cooldownText}>{formatCountdown(cooldowns[type])}</Text>
+              )}
+            </Pressable>
+          );
+        })}
       </View>
+
+      <ActivityPopup
+        visible={stardustPopupVisible}
+        title={`+${stardustEarnedRef.current} Stardust`}
+        subtitle="Keep caring for your pet!"
+        onDismiss={() => setStardustPopupVisible(false)}
+      />
 
       {/* Customize overlay */}
       <PetCustomizeOverlay
@@ -209,9 +263,6 @@ const styles = StyleSheet.create({
     paddingTop: SCREEN_H * 0.08,
     paddingHorizontal: moderateScale(20),
   },
-  headerLeft: {
-    gap: moderateScale(4),
-  },
   balanceRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -221,9 +272,6 @@ const styles = StyleSheet.create({
     color: colors.starGlow,
     fontSize: moderateScale(14),
     fontWeight: '600',
-  },
-  customizeBtn: {
-    padding: moderateScale(8),
   },
   nameArea: {
     alignItems: 'center',
@@ -275,5 +323,10 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: moderateScale(12),
     fontWeight: '600',
+  },
+  cooldownText: {
+    color: 'rgba(255, 255, 255, 0.5)',
+    fontSize: moderateScale(10),
+    fontWeight: '500',
   },
 });
