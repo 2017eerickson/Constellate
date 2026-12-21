@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
@@ -31,6 +33,7 @@ INTERACTION_FIELD_MAP = {
 }
 
 PET_INTERACTION_STARDUST_REWARD = 5
+PET_INTERACTION_COOLDOWN = timedelta(hours=4)
 
 
 class PetView(APIView):
@@ -114,6 +117,17 @@ class PetInteractionView(APIView):
         serializer.is_valid(raise_exception=True)
 
         field = INTERACTION_FIELD_MAP[serializer.validated_data['type']]
+        last_interaction = getattr(pet, field)
+        if last_interaction and (timezone.now() - last_interaction) < PET_INTERACTION_COOLDOWN:
+            remaining = PET_INTERACTION_COOLDOWN - (timezone.now() - last_interaction)
+            return Response(
+                {
+                    'error': 'Cooldown active.',
+                    'remaining_seconds': int(remaining.total_seconds()),
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
         setattr(pet, field, timezone.now())
         pet.save(update_fields=[field, 'updated_at'])
 
@@ -126,6 +140,38 @@ class PetInteractionView(APIView):
             'stardust_earned': PET_INTERACTION_STARDUST_REWARD,
             'stardust_balance': stardust.total,
         })
+
+
+class PetInteractionCooldownView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, partnership_id):
+        partnership = get_partnership(request.user, partnership_id)
+        if not partnership:
+            return Response(
+                {'error': 'Partnership not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        try:
+            pet = partnership.pet
+        except Pet.DoesNotExist:
+            return Response(
+                {'error': 'No pet found for this partnership.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        now = timezone.now()
+        cooldowns = {}
+        for interaction_type, field in INTERACTION_FIELD_MAP.items():
+            last = getattr(pet, field)
+            remaining = 0
+            if last:
+                elapsed = now - last
+                if elapsed < PET_INTERACTION_COOLDOWN:
+                    remaining = int((PET_INTERACTION_COOLDOWN - elapsed).total_seconds())
+            cooldowns[interaction_type] = remaining
+
+        return Response(cooldowns)
 
 
 class PetCatalogView(APIView):

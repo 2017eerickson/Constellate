@@ -46,6 +46,15 @@ export async function interactWithPet(
   return data;
 }
 
+export type PetCooldowns = { feed: number; play: number; pet: number };
+
+export async function getPetCooldowns(partnershipId: number): Promise<PetCooldowns> {
+  const { data } = await apiClient.get<PetCooldowns>(
+    `/pets/${partnershipId}/interact/cooldown/`,
+  );
+  return data;
+}
+
 export async function getPetCatalog(partnershipId: number): Promise<PetCatalog> {
   const { data } = await apiClient.get<PetCatalog>(
     `/pets/${partnershipId}/catalog/`,
