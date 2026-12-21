@@ -51,7 +51,7 @@ export function ShipFront() {
   return (
     <G testID="ship-front" stroke={OUTLINE} strokeWidth={6} strokeLinejoin="round" strokeLinecap="round">
       {/* Dome outline */}
-      <Path testID="dome-outline" d="M150 565 A250 380 0 0 1 650 565" fill="none" />
+      <Path testID="dome-outline" d="M150 565 A250 380 0 0 1 650 565" fill="rgba(200, 200, 220, 0.15)" />
 
       {/* Dome shine */}
       <G testID="dome-shine" stroke="#FFFFFF" strokeWidth={12} opacity={0.7} fill="none">
