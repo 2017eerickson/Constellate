@@ -29,11 +29,17 @@ export async function updatePet(
   return data;
 }
 
+export interface PetInteractionResponse {
+  pet: Pet;
+  stardust_earned: number;
+  stardust_balance: number;
+}
+
 export async function interactWithPet(
   partnershipId: number,
   type: PetInteractionType,
-): Promise<Pet> {
-  const { data } = await apiClient.post<Pet>(
+): Promise<PetInteractionResponse> {
+  const { data } = await apiClient.post<PetInteractionResponse>(
     `/pets/${partnershipId}/interact/`,
     { type },
   );

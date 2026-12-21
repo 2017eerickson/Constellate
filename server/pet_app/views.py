@@ -30,6 +30,8 @@ INTERACTION_FIELD_MAP = {
     'pet': 'last_petted_at',
 }
 
+PET_INTERACTION_STARDUST_REWARD = 5
+
 
 class PetView(APIView):
     permission_classes = [IsAuthenticated]
@@ -115,7 +117,15 @@ class PetInteractionView(APIView):
         setattr(pet, field, timezone.now())
         pet.save(update_fields=[field, 'updated_at'])
 
-        return Response(PetSerializer(pet).data)
+        stardust = partnership.stardust
+        stardust.total += PET_INTERACTION_STARDUST_REWARD
+        stardust.save()
+
+        return Response({
+            'pet': PetSerializer(pet).data,
+            'stardust_earned': PET_INTERACTION_STARDUST_REWARD,
+            'stardust_balance': stardust.total,
+        })
 
 
 class PetCatalogView(APIView):

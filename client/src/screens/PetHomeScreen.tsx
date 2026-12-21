@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Dimensions, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components';
 import {
@@ -16,6 +16,7 @@ import { colors } from '../styles/colors';
 import { moderateScale } from '../styles/scale';
 import { SpacePet } from '../components/pet';
 import PetCustomizeOverlay from '../components/PetCustomizeOverlay';
+import ActivityPopup from '../components/ActivityPopup';
 import type { Pet, Partnership, PetInteractionType } from '../types';
 import type { EyeId, FurId, HeadAccessoryId, NeckAccessoryId, PetAction } from '../data/petOptions';
 
@@ -41,6 +42,8 @@ export default function PetHomeScreen() {
   const [partnership, setPartnership] = useState<Partnership | null>(null);
   const [action, setAction] = useState<PetAction | null>(null);
   const [shopVisible, setShopVisible] = useState(false);
+  const [stardustPopupVisible, setStardustPopupVisible] = useState(false);
+  const stardustEarnedRef = useRef<number>(0);
 
   useEffect(() => {
     getPet(partnershipId).then(setPet).catch(() => {});
@@ -70,8 +73,11 @@ export default function PetHomeScreen() {
     if (action) return;
     setAction(type as PetAction);
     try {
-      const updated = await interactWithPet(partnershipId, type);
-      setPet(updated);
+      const result = await interactWithPet(partnershipId, type);
+      setPet(result.pet);
+      setPartnership((prev) => prev ? { ...prev, stardust: result.stardust_balance } : prev);
+      stardustEarnedRef.current = result.stardust_earned;
+      setStardustPopupVisible(true);
     } catch (err: any) {
       const msg = err?.response?.data?.error || 'Something went wrong';
       Alert.alert('Oops', msg);
@@ -187,6 +193,13 @@ export default function PetHomeScreen() {
           <Text style={styles.actionLabel}>Pet</Text>
         </Pressable>
       </View>
+
+      <ActivityPopup
+        visible={stardustPopupVisible}
+        title={`+${stardustEarnedRef.current} Stardust`}
+        subtitle="Keep caring for your pet!"
+        onDismiss={() => setStardustPopupVisible(false)}
+      />
 
       {/* Customize overlay */}
       <PetCustomizeOverlay

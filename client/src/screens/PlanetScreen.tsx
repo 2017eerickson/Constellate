@@ -54,9 +54,9 @@ const ORBIT_R_Y = PLANET_CY + ORBIT_RADIUS * SIN45;
 const ORBIT_L_X = PLANET_CX - ORBIT_RADIUS * COS45;
 const ORBIT_L_Y = PLANET_CY - ORBIT_RADIUS * SIN45;
 
-// Pet orbit position: bottom of orbit circle
-const PET_ORBIT_X = PLANET_CX;
-const PET_ORBIT_Y = PLANET_CY + ORBIT_RADIUS;
+// Pet orbit position: top-right of orbit circle
+const PET_ORBIT_X = PLANET_CX + ORBIT_RADIUS * COS45;
+const PET_ORBIT_Y = PLANET_CY - ORBIT_RADIUS * SIN45;
 const PET_ORBIT_SIZE = moderateScale(56);
 
 const PET_STATUS_CONFIG: Record<string, { label: string; color: string }> = {
@@ -633,8 +633,8 @@ const styles = StyleSheet.create({
   },
   petTooltip: {
     position: 'absolute',
-    left: PET_ORBIT_X - moderateScale(40),
-    top: PET_ORBIT_Y - PET_ORBIT_SIZE / 2 - moderateScale(42),
+    left: PET_ORBIT_X - moderateScale(60),
+    top: PET_ORBIT_Y + PET_ORBIT_SIZE / 2 + moderateScale(4),
     backgroundColor: colors.tooltipBg,
     paddingHorizontal: moderateScale(12),
     paddingVertical: moderateScale(6),
