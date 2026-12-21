@@ -44,6 +44,7 @@ export default function PetHomeScreen() {
   const [shopVisible, setShopVisible] = useState(false);
   const [stardustPopupVisible, setStardustPopupVisible] = useState(false);
   const stardustEarnedRef = useRef<number>(0);
+  const pendingStardustRef = useRef<boolean>(false);
 
   useEffect(() => {
     getPet(partnershipId).then(setPet).catch(() => {});
@@ -77,7 +78,7 @@ export default function PetHomeScreen() {
       setPet(result.pet);
       setPartnership((prev) => prev ? { ...prev, stardust: result.stardust_balance } : prev);
       stardustEarnedRef.current = result.stardust_earned;
-      setStardustPopupVisible(true);
+      pendingStardustRef.current = true;
     } catch (err: any) {
       const msg = err?.response?.data?.error || 'Something went wrong';
       Alert.alert('Oops', msg);
@@ -86,6 +87,10 @@ export default function PetHomeScreen() {
 
   const handleActionEnd = useCallback(() => {
     setAction(null);
+    if (pendingStardustRef.current) {
+      pendingStardustRef.current = false;
+      setStardustPopupVisible(true);
+    }
   }, []);
 
   const handlePetUpdate = useCallback((updated: Pet) => {
