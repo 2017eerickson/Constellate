@@ -346,7 +346,7 @@ export default function PlanetScreen() {
         </View>
 
         <View style={styles.titleCenter}>
-          <Text style={styles.name}>{partnerA} & {partnerB}</Text>
+          <Text style={styles.name}>{isSoulmate ? partnerA : `${partnerA} & ${partnerB}`}</Text>
           <Text style={styles.daysText}>{daysInOrbit} days in orbit</Text>
         </View>
 

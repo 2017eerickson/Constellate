@@ -320,18 +320,21 @@ const styles = StyleSheet.create({
   },
   nameArea: {
     alignItems: 'center',
-    marginTop: moderateScale(8),
+    marginTop: SCREEN_H * 0.10,
     gap: moderateScale(6),
+    paddingHorizontal: moderateScale(15),
   },
   petName: {
     color: colors.white,
     fontSize: moderateScale(24),
     fontWeight: '700',
+    textAlign: 'center',
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: moderateScale(6),
+    flexShrink: 1,
   },
   nameEditRow: {
     flexDirection: 'row',
@@ -347,6 +350,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: moderateScale(12),
     paddingVertical: moderateScale(6),
     minWidth: moderateScale(120),
+    flex: 1,
     textAlign: 'center',
   },
   nameIconBtn: {
