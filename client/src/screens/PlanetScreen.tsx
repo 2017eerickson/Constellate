@@ -69,6 +69,7 @@ type MainStackParamList = {
   Planet: { partnershipId: number };
   Journal: { partnershipId: number; partnerName: string; currentStreakCount: number; currentStardust: number };
   PetHome: { partnershipId: number };
+  ActivityHistory: { partnershipId: number };
 };
 
 const EMPTY_LOADOUT: SkinLoadout = {
@@ -328,10 +329,10 @@ export default function PlanetScreen() {
             <MaterialCommunityIcons name="star-shooting" size={moderateScale(14)} color={colors.starGlow} />
             <Text style={styles.statValue}>{partnership?.streak?.current_count ?? 0}</Text>
           </View>
-          <View style={styles.statRow}>
+          <Pressable style={styles.statRow} onPress={() => navigation.navigate('ActivityHistory', { partnershipId })}>
             <MaterialCommunityIcons name="satellite-variant" size={moderateScale(14)} color={colors.starGlow} />
             <Text style={styles.statValue}>0</Text>
-          </View>
+          </Pressable>
         </View>
 
         <View style={styles.titleCenter}>

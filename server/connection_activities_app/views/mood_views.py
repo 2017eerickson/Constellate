@@ -103,7 +103,7 @@ class SetMoodView(APIView):
             partnership=partnership,
             user=request.user,
             activity_type='mood',
-            description=f'set mood to {request.data.get("mood")}',
+            description=f'set mood to {serializer.validated_data["mood"]}',
             stardust_earned=MOOD_STARDUST_REWARD,
         )
 

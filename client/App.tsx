@@ -19,6 +19,7 @@ import PlanetScreen from './src/screens/PlanetScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import JournalScreen from './src/screens/JournalScreen';
 import PetHomeScreen from './src/screens/PetHomeScreen';
+import ActivityHistoryScreen from './src/screens/ActivityHistoryScreen';
 
 
 type AuthStackParamList = {
@@ -33,6 +34,7 @@ type MainStackParamList = {
   Planet: { partnershipId: number };
   Journal: { partnershipId: number; partnerName: string };
   PetHome: { partnershipId: number };
+  ActivityHistory: { partnershipId: number };
   Settings: undefined;
 
 };
@@ -123,6 +125,11 @@ function AppNavigator() {
       <MainStack.Screen
         name="PetHome"
         component={PetHomeScreen}
+        options={{ headerShown: true, headerTitle: '', headerTransparent: true, headerTintColor: '#fff' }}
+      />
+      <MainStack.Screen
+        name="ActivityHistory"
+        component={ActivityHistoryScreen}
         options={{ headerShown: true, headerTitle: '', headerTransparent: true, headerTintColor: '#fff' }}
       />
       <MainStack.Screen

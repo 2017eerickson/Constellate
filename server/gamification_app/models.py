@@ -126,7 +126,7 @@ class ActivityLog(models.Model):
     activity_type = models.CharField(max_length=30)
     description = models.CharField(max_length=100)
     stardust_earned = models.IntegerField(default=0)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ['-created_at']

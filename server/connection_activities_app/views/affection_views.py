@@ -79,7 +79,7 @@ class SendAffectionView(APIView):
             partnership=partnership,
             user=request.user,
             activity_type='affection',
-            description=f'sent a {request.data.get("type")}',
+            description=f'sent a {serializer.validated_data["type"]}',
             stardust_earned=AFFECTION_STARDUST_REWARD,
         )
 

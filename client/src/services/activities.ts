@@ -1,5 +1,5 @@
 import apiClient from '../api/client';
-import { MoodResponse, Affection, AffectionType, ActivityResponse, JournalResponse } from '../types';
+import { MoodResponse, Affection, AffectionType, ActivityResponse, JournalResponse, ActivityLog } from '../types';
 
 export async function getMoods(partnershipId: number): Promise<MoodResponse> {
   const { data } = await apiClient.get<MoodResponse>(
@@ -90,6 +90,13 @@ export async function submitAnswer(
 export async function skipQuestion(partnershipId: number): Promise<JournalResponse> {
   const { data } = await apiClient.post<JournalResponse>(
     `/activities/${partnershipId}/journal/skip/`,
+  );
+  return data;
+}
+
+export async function getActivityLog(partnershipId: number): Promise<ActivityLog[]> {
+  const { data } = await apiClient.get<ActivityLog[]>(
+    `/shop/${partnershipId}/activity-log/`,
   );
   return data;
 }
