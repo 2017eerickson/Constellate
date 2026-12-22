@@ -20,8 +20,8 @@ export default function ActivityPopup({
 }: ActivityPopupProps) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
-      <View style={styles.backdrop}>
-        <View style={styles.card}>
+      <Pressable style={styles.backdrop} onPress={onDismiss}>
+        <Pressable style={styles.card} onPress={(e) => e.stopPropagation()}>
           <Pressable style={styles.closeBtn} onPress={onDismiss}>
             <MaterialCommunityIcons
               name="close"
@@ -31,8 +31,8 @@ export default function ActivityPopup({
           </Pressable>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }
