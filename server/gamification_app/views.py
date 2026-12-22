@@ -5,8 +5,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from connection_activities_app.views.utils import get_partnership
+from django.utils import timezone as tz
+
 from gamification_app.models import (
     ActivityLog,
+    ActivityLogRead,
     EquippedSkin,
     OwnedSkin,
     SkinDefinition,
@@ -243,4 +246,31 @@ class ActivityLogView(APIView):
             .select_related('user')[:50]
         )
         serializer = ActivityLogSerializer(logs, many=True)
+
+        # Mark as read for the requesting user
+        ActivityLogRead.objects.update_or_create(
+            partnership=partnership,
+            user=request.user,
+            defaults={'last_viewed_at': tz.now()},
+        )
+
         return Response(serializer.data)
+
+
+class ActivityLogUnreadCountView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, partnership_id):
+        partnership = get_partnership(request.user, partnership_id)
+        if not partnership:
+            return Response(
+                {'error': 'Partnership not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        read_record = ActivityLogRead.objects.filter(
+            partnership=partnership, user=request.user,
+        ).first()
+        qs = ActivityLog.objects.filter(partnership=partnership)
+        if read_record:
+            qs = qs.filter(created_at__gt=read_record.last_viewed_at)
+        return Response({'unread_count': qs.count()})

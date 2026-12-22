@@ -6,7 +6,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from gamification_app.models import ActivityLog, SkinDefinition, SkinSlot, OwnedSkin
+from gamification_app.models import ActivityLog, ActivityLogRead, SkinDefinition, SkinSlot, OwnedSkin
 from pet_app.models import Pet
 from pet_app.pet_options import DEFAULTS
 
@@ -244,3 +244,88 @@ class ActivityLogIntegrationTests(TestCase):
         self.assertIsNotNone(log)
         self.assertEqual(log.user, self.alice)
         self.assertEqual(log.stardust_earned, -50)
+
+
+# ---------------------------------------------------------------------------
+# GET /api/v1/shop/<partnership_id>/activity-log/unread-count/
+# ---------------------------------------------------------------------------
+class ActivityLogUnreadCountTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.alice = create_user(email='alice@example.com', first_name='Alice')
+        self.bob = create_user(email='bob@example.com', first_name='Bob')
+        self.partnership = create_active_partnership(self.alice, self.bob)
+        self.client.force_authenticate(user=self.alice)
+        self.url = f'/api/v1/shop/{self.partnership.pk}/activity-log/unread-count/'
+        self.list_url = f'/api/v1/shop/{self.partnership.pk}/activity-log/'
+
+    def test_unread_count_all_when_never_viewed(self):
+        """Returns total count when user has never viewed the history."""
+        _make_log(self.partnership, self.alice)
+        _make_log(self.partnership, self.bob)
+        _make_log(self.partnership, self.alice)
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.data['unread_count'], 3)
+
+    def test_unread_count_zero_after_viewing(self):
+        """Returns 0 after user views the activity log."""
+        _make_log(self.partnership, self.alice)
+        _make_log(self.partnership, self.bob)
+        # View the log (marks as read)
+        self.client.get(self.list_url)
+        # Now check unread count
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.data['unread_count'], 0)
+
+    def test_unread_count_increments_after_new_activity(self):
+        """New logs after viewing increase the unread count."""
+        _make_log(self.partnership, self.alice)
+        # View the log
+        self.client.get(self.list_url)
+        # Create new activity after viewing
+        _make_log(self.partnership, self.bob, description='new action')
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.data['unread_count'], 1)
+
+    def test_viewing_log_marks_as_read(self):
+        """GET activity-log creates/updates ActivityLogRead for the user."""
+        self.assertFalse(
+            ActivityLogRead.objects.filter(
+                partnership=self.partnership, user=self.alice,
+            ).exists()
+        )
+        self.client.get(self.list_url)
+        self.assertTrue(
+            ActivityLogRead.objects.filter(
+                partnership=self.partnership, user=self.alice,
+            ).exists()
+        )
+
+    def test_unread_count_per_user(self):
+        """Each partner has an independent unread count."""
+        _make_log(self.partnership, self.alice)
+        _make_log(self.partnership, self.bob)
+        # Alice views the log
+        self.client.get(self.list_url)
+        # Alice's unread is 0
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.data['unread_count'], 0)
+        # Bob's unread is still 2
+        self.client.force_authenticate(user=self.bob)
+        bob_url = f'/api/v1/shop/{self.partnership.pk}/activity-log/unread-count/'
+        resp = self.client.get(bob_url)
+        self.assertEqual(resp.data['unread_count'], 2)
+
+    def test_unread_count_requires_auth(self):
+        """Unauthenticated request returns 401."""
+        self.client.force_authenticate(user=None)
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_unread_count_requires_membership(self):
+        """Non-member gets 404."""
+        charlie = create_user(email='charlie@example.com')
+        self.client.force_authenticate(user=charlie)
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)

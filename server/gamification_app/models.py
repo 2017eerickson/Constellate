@@ -130,3 +130,18 @@ class ActivityLog(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+
+class ActivityLogRead(models.Model):
+    partnership = models.ForeignKey(
+        'relationship_app.Partnership',
+        on_delete=models.CASCADE,
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+    )
+    last_viewed_at = models.DateTimeField()
+
+    class Meta:
+        unique_together = ('partnership', 'user')

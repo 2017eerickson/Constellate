@@ -100,3 +100,10 @@ export async function getActivityLog(partnershipId: number): Promise<ActivityLog
   );
   return data;
 }
+
+export async function getActivityLogUnreadCount(partnershipId: number): Promise<number> {
+  const { data } = await apiClient.get<{ unread_count: number }>(
+    `/shop/${partnershipId}/activity-log/unread-count/`,
+  );
+  return data.unread_count;
+}
