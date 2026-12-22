@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Dimensions, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Dimensions, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '../components';
 import {
   Canvas,
@@ -10,7 +10,7 @@ import {
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
-import { getPet, getPetCooldowns, interactWithPet } from '../services/pets';
+import { getPet, getPetCooldowns, interactWithPet, updatePet } from '../services/pets';
 import type { PetCooldowns } from '../services/pets';
 import { getPartnerships } from '../services/partnerships';
 import { colors } from '../styles/colors';
@@ -56,6 +56,8 @@ export default function PetHomeScreen() {
   const stardustEarnedRef = useRef<number>(0);
   const pendingStardustRef = useRef<boolean>(false);
   const [cooldowns, setCooldowns] = useState<PetCooldowns>({ feed: 0, play: 0, pet: 0 });
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState('');
 
   useEffect(() => {
     getPet(partnershipId).then(setPet).catch(() => {});
@@ -136,6 +138,22 @@ export default function PetHomeScreen() {
     setPartnership((prev) => prev ? { ...prev, stardust: newBalance } : prev);
   }, []);
 
+  const handleSaveName = useCallback(async () => {
+    if (!pet) return;
+    const trimmed = draftName.trim();
+    if (!trimmed || trimmed === pet.name) {
+      setEditingName(false);
+      return;
+    }
+    try {
+      const updated = await updatePet(partnershipId, { name: trimmed });
+      setPet(updated);
+    } catch (err: any) {
+      Alert.alert('Error', err?.response?.data?.name?.[0] || 'Failed to rename pet');
+    }
+    setEditingName(false);
+  }, [pet, draftName, partnershipId]);
+
   if (!pet) {
     return (
       <View style={styles.container}>
@@ -177,7 +195,34 @@ export default function PetHomeScreen() {
 
       {/* Pet name + status */}
       <View style={styles.nameArea}>
-        <Text style={styles.petName}>{pet.name}</Text>
+        {editingName ? (
+          <View style={styles.nameEditRow}>
+            <TextInput
+              style={styles.nameInput}
+              value={draftName}
+              onChangeText={setDraftName}
+              maxLength={40}
+              autoFocus
+              selectTextOnFocus
+              returnKeyType="done"
+              onSubmitEditing={handleSaveName}
+            />
+            <Pressable style={styles.nameIconBtn} onPress={handleSaveName}>
+              <MaterialCommunityIcons name="check" size={moderateScale(20)} color={colors.white} />
+            </Pressable>
+            <Pressable style={styles.nameIconBtnCancel} onPress={() => setEditingName(false)}>
+              <MaterialCommunityIcons name="close" size={moderateScale(20)} color={colors.white} />
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable
+            style={styles.nameRow}
+            onPress={() => { setDraftName(pet.name); setEditingName(true); }}
+          >
+            <Text style={styles.petName}>{pet.name}</Text>
+            <MaterialCommunityIcons name="pencil-outline" size={moderateScale(16)} color="rgba(255,255,255,0.5)" />
+          </Pressable>
+        )}
         <View style={[styles.statusBadge, { backgroundColor: status.color + '22' }]}>
           <MaterialCommunityIcons
             name={status.icon as any}
@@ -282,6 +327,37 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: moderateScale(24),
     fontWeight: '700',
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: moderateScale(6),
+  },
+  nameEditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: moderateScale(6),
+  },
+  nameInput: {
+    color: colors.white,
+    fontSize: moderateScale(20),
+    fontWeight: '700',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: moderateScale(8),
+    paddingHorizontal: moderateScale(12),
+    paddingVertical: moderateScale(6),
+    minWidth: moderateScale(120),
+    textAlign: 'center',
+  },
+  nameIconBtn: {
+    backgroundColor: 'rgba(126,214,138,0.3)',
+    borderRadius: moderateScale(6),
+    padding: moderateScale(6),
+  },
+  nameIconBtnCancel: {
+    backgroundColor: 'rgba(232,112,64,0.3)',
+    borderRadius: moderateScale(6),
+    padding: moderateScale(6),
   },
   statusBadge: {
     flexDirection: 'row',
