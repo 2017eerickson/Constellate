@@ -10,6 +10,7 @@ from connection_activities_app.models import AffectionSending
 from connection_activities_app.serializers import AffectionSendingSerializer
 from connection_activities_app.views.streak_helpers import record_streak_activity
 from connection_activities_app.views.utils import get_partnership
+from gamification_app.models import ActivityLog
 
 AFFECTION_STARDUST_REWARD = 10
 AFFECTION_COOLDOWN = timedelta(hours=1, minutes=11)
@@ -73,6 +74,14 @@ class SendAffectionView(APIView):
         stardust = partnership.stardust
         stardust.total += AFFECTION_STARDUST_REWARD
         stardust.save()
+
+        ActivityLog.objects.create(
+            partnership=partnership,
+            user=request.user,
+            activity_type='affection',
+            description=f'sent a {request.data.get("type")}',
+            stardust_earned=AFFECTION_STARDUST_REWARD,
+        )
 
         streak = record_streak_activity(request.user, partnership)
 

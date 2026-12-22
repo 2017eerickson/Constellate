@@ -9,7 +9,7 @@ from connection_activities_app.serializers import QuestionSerializer, AnswerSeri
 from connection_activities_app.views.question_helpers import get_or_assign_current_question
 from connection_activities_app.views.streak_helpers import record_streak_activity
 from connection_activities_app.views.utils import get_partnership
-from gamification_app.models import Stardust
+from gamification_app.models import ActivityLog, Stardust
 
 
 JOURNAL_STARDUST_REWARD = 15
@@ -148,6 +148,14 @@ class SubmitAnswerView(APIView):
             stardust, _ = Stardust.objects.get_or_create(partnership=partnership)
             stardust.total += JOURNAL_STARDUST_REWARD
             stardust.save()
+
+            ActivityLog.objects.create(
+                partnership=partnership,
+                user=request.user,
+                activity_type='journal',
+                description='answered the journal',
+                stardust_earned=JOURNAL_STARDUST_REWARD,
+            )
 
         stardust_obj, _ = Stardust.objects.get_or_create(partnership=partnership)
 

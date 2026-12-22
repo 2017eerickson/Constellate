@@ -1,6 +1,7 @@
 from django.urls import path
 
 from gamification_app.views import (
+    ActivityLogView,
     EquipSkinView,
     LoadoutView,
     PurchaseSkinView,
@@ -14,4 +15,5 @@ urlpatterns = [
     path('<int:partnership_id>/purchase/', PurchaseSkinView.as_view(), name='skin-purchase'),
     path('<int:partnership_id>/equip/', EquipSkinView.as_view(), name='skin-equip'),
     path('<int:partnership_id>/unequip/', UnequipSkinView.as_view(), name='skin-unequip'),
+    path('<int:partnership_id>/activity-log/', ActivityLogView.as_view(), name='activity-log'),
 ]

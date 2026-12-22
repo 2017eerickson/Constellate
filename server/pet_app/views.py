@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from connection_activities_app.views.utils import get_partnership
-from gamification_app.models import StardustTransaction
+from gamification_app.models import ActivityLog, StardustTransaction
 from pet_app.models import OwnedPetItem, Pet
 from pet_app.pet_options import (
     ACCESSORIES,
@@ -134,6 +134,16 @@ class PetInteractionView(APIView):
         stardust = partnership.stardust
         stardust.total += PET_INTERACTION_STARDUST_REWARD
         stardust.save()
+
+        interaction_type = serializer.validated_data['type']
+        verb = {'feed': 'fed', 'play': 'played with', 'pet': 'petted'}[interaction_type]
+        ActivityLog.objects.create(
+            partnership=partnership,
+            user=request.user,
+            activity_type='pet_interaction',
+            description=f'{verb} the pet',
+            stardust_earned=PET_INTERACTION_STARDUST_REWARD,
+        )
 
         return Response({
             'pet': PetSerializer(pet).data,
@@ -323,6 +333,14 @@ class PetPurchaseView(APIView):
                 amount=-price,
                 reason='pet_item_purchase',
                 reference_id=pet.pk,
+            )
+
+            ActivityLog.objects.create(
+                partnership=partnership,
+                user=request.user,
+                activity_type='pet_item_purchase',
+                description='purchased a pet item',
+                stardust_earned=-price,
             )
 
         return Response(
