@@ -243,6 +243,7 @@ class ActivityLogView(APIView):
         logs = (
             ActivityLog.objects
             .filter(partnership=partnership)
+            .exclude(user=request.user)
             .select_related('user')[:50]
         )
         serializer = ActivityLogSerializer(logs, many=True)
@@ -270,7 +271,7 @@ class ActivityLogUnreadCountView(APIView):
         read_record = ActivityLogRead.objects.filter(
             partnership=partnership, user=request.user,
         ).first()
-        qs = ActivityLog.objects.filter(partnership=partnership)
+        qs = ActivityLog.objects.filter(partnership=partnership).exclude(user=request.user)
         if read_record:
             qs = qs.filter(created_at__gt=read_record.last_viewed_at)
         return Response({'unread_count': qs.count()})

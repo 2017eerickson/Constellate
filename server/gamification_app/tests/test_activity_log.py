@@ -102,8 +102,8 @@ class ActivityLogAPITests(TestCase):
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
 
     def test_list_returns_logs_for_partnership(self):
-        """GET returns logs belonging to the requested partnership."""
-        _make_log(self.partnership, self.alice)
+        """GET returns partner's logs belonging to the requested partnership."""
+        _make_log(self.partnership, self.bob)
         _make_log(self.partnership, self.bob)
         resp = self.client.get(self.url)
         self.assertEqual(len(resp.data), 2)
@@ -112,15 +112,15 @@ class ActivityLogAPITests(TestCase):
         """Logs from other partnerships are not returned."""
         charlie = create_user(email='charlie@example.com')
         other_partnership = create_active_partnership(self.alice, charlie)
-        _make_log(self.partnership, self.alice)
-        _make_log(other_partnership, self.alice)
+        _make_log(self.partnership, self.bob)
+        _make_log(other_partnership, charlie)
         resp = self.client.get(self.url)
         self.assertEqual(len(resp.data), 1)
 
     def test_list_ordered_newest_first(self):
         """Results are ordered by most recent first."""
-        log1 = _make_log(self.partnership, self.alice, description='first')
-        log2 = _make_log(self.partnership, self.alice, description='second')
+        log1 = _make_log(self.partnership, self.bob, description='first')
+        log2 = _make_log(self.partnership, self.bob, description='second')
         resp = self.client.get(self.url)
         self.assertEqual(resp.data[0]['id'], log2.pk)
         self.assertEqual(resp.data[1]['id'], log1.pk)
@@ -128,13 +128,13 @@ class ActivityLogAPITests(TestCase):
     def test_list_limited_to_50(self):
         """Returns max 50 entries even if more exist."""
         for i in range(55):
-            _make_log(self.partnership, self.alice, description=f'log {i}')
+            _make_log(self.partnership, self.bob, description=f'log {i}')
         resp = self.client.get(self.url)
         self.assertEqual(len(resp.data), 50)
 
     def test_response_fields(self):
         """Each entry has the expected fields."""
-        _make_log(self.partnership, self.alice)
+        _make_log(self.partnership, self.bob)
         resp = self.client.get(self.url)
         entry = resp.data[0]
         for field in ('id', 'user', 'user_name', 'activity_type',
@@ -142,10 +142,10 @@ class ActivityLogAPITests(TestCase):
             self.assertIn(field, entry)
 
     def test_user_name_populated(self):
-        """user_name matches the user's first_name."""
-        _make_log(self.partnership, self.alice)
+        """user_name matches the partner's first_name."""
+        _make_log(self.partnership, self.bob)
         resp = self.client.get(self.url)
-        self.assertEqual(resp.data[0]['user_name'], 'Alice')
+        self.assertEqual(resp.data[0]['user_name'], 'Bob')
 
     def test_requires_auth(self):
         """Unauthenticated request returns 401."""
@@ -165,14 +165,28 @@ class ActivityLogAPITests(TestCase):
         resp = self.client.get('/api/v1/shop/99999/activity-log/')
         self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_shows_both_partners(self):
-        """Logs from both initiator and partner are included."""
+    def test_shows_only_partner_logs(self):
+        """Only the other partner's logs are shown, not the requesting user's."""
         _make_log(self.partnership, self.alice, description='alice action')
         _make_log(self.partnership, self.bob, description='bob action')
         resp = self.client.get(self.url)
         descriptions = {entry['description'] for entry in resp.data}
-        self.assertIn('alice action', descriptions)
+        self.assertNotIn('alice action', descriptions)
         self.assertIn('bob action', descriptions)
+        self.assertEqual(len(resp.data), 1)
+
+    def test_list_excludes_own_activities(self):
+        """User's own logs do not appear in their activity list."""
+        _make_log(self.partnership, self.alice, description='my action')
+        resp = self.client.get(self.url)
+        self.assertEqual(len(resp.data), 0)
+
+    def test_list_shows_partner_activities(self):
+        """Partner's logs appear in the user's activity list."""
+        _make_log(self.partnership, self.bob, description='partner action')
+        resp = self.client.get(self.url)
+        self.assertEqual(len(resp.data), 1)
+        self.assertEqual(resp.data[0]['description'], 'partner action')
 
 
 # ---------------------------------------------------------------------------
@@ -260,17 +274,17 @@ class ActivityLogUnreadCountTests(TestCase):
         self.list_url = f'/api/v1/shop/{self.partnership.pk}/activity-log/'
 
     def test_unread_count_all_when_never_viewed(self):
-        """Returns total count when user has never viewed the history."""
-        _make_log(self.partnership, self.alice)
-        _make_log(self.partnership, self.bob)
-        _make_log(self.partnership, self.alice)
+        """Returns count of partner's logs when user has never viewed the history."""
+        _make_log(self.partnership, self.alice)  # own — excluded
+        _make_log(self.partnership, self.bob)    # partner — counted
+        _make_log(self.partnership, self.bob)    # partner — counted
         resp = self.client.get(self.url)
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
-        self.assertEqual(resp.data['unread_count'], 3)
+        self.assertEqual(resp.data['unread_count'], 2)
 
     def test_unread_count_zero_after_viewing(self):
         """Returns 0 after user views the activity log."""
-        _make_log(self.partnership, self.alice)
+        _make_log(self.partnership, self.bob)
         _make_log(self.partnership, self.bob)
         # View the log (marks as read)
         self.client.get(self.list_url)
@@ -279,11 +293,11 @@ class ActivityLogUnreadCountTests(TestCase):
         self.assertEqual(resp.data['unread_count'], 0)
 
     def test_unread_count_increments_after_new_activity(self):
-        """New logs after viewing increase the unread count."""
-        _make_log(self.partnership, self.alice)
+        """New partner logs after viewing increase the unread count."""
+        _make_log(self.partnership, self.bob)
         # View the log
         self.client.get(self.list_url)
-        # Create new activity after viewing
+        # Create new activity by partner after viewing
         _make_log(self.partnership, self.bob, description='new action')
         resp = self.client.get(self.url)
         self.assertEqual(resp.data['unread_count'], 1)
@@ -303,19 +317,19 @@ class ActivityLogUnreadCountTests(TestCase):
         )
 
     def test_unread_count_per_user(self):
-        """Each partner has an independent unread count."""
-        _make_log(self.partnership, self.alice)
-        _make_log(self.partnership, self.bob)
-        # Alice views the log
+        """Each partner has an independent unread count (only partner's logs count)."""
+        _make_log(self.partnership, self.alice)  # Alice's log — Bob sees it, Alice doesn't
+        _make_log(self.partnership, self.bob)    # Bob's log — Alice sees it, Bob doesn't
+        # Alice views the log (sees only Bob's 1 log, marks as read)
         self.client.get(self.list_url)
         # Alice's unread is 0
         resp = self.client.get(self.url)
         self.assertEqual(resp.data['unread_count'], 0)
-        # Bob's unread is still 2
+        # Bob hasn't viewed — sees Alice's 1 log as unread
         self.client.force_authenticate(user=self.bob)
         bob_url = f'/api/v1/shop/{self.partnership.pk}/activity-log/unread-count/'
         resp = self.client.get(bob_url)
-        self.assertEqual(resp.data['unread_count'], 2)
+        self.assertEqual(resp.data['unread_count'], 1)
 
     def test_unread_count_requires_auth(self):
         """Unauthenticated request returns 401."""
@@ -329,3 +343,15 @@ class ActivityLogUnreadCountTests(TestCase):
         self.client.force_authenticate(user=charlie)
         resp = self.client.get(self.url)
         self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_unread_count_excludes_own_activities(self):
+        """User's own logs do not increase their unread count."""
+        _make_log(self.partnership, self.alice)  # own log
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.data['unread_count'], 0)
+
+    def test_unread_count_includes_partner_activities(self):
+        """Partner's logs increase the user's unread count."""
+        _make_log(self.partnership, self.bob)  # partner log
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.data['unread_count'], 1)
