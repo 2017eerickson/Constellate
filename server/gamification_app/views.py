@@ -5,14 +5,22 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from connection_activities_app.views.utils import get_partnership
+from django.utils import timezone as tz
+
 from gamification_app.models import (
+    ActivityLog,
+    ActivityLogRead,
     EquippedSkin,
     OwnedSkin,
     SkinDefinition,
     SkinSlot,
     StardustTransaction,
 )
-from gamification_app.serializers import LoadoutSkinSerializer, SkinDefinitionSerializer
+from gamification_app.serializers import (
+    ActivityLogSerializer,
+    LoadoutSkinSerializer,
+    SkinDefinitionSerializer,
+)
 
 SLOT_KEYS = [slot.value for slot in SkinSlot]
 
@@ -139,6 +147,14 @@ class PurchaseSkinView(APIView):
                 reference_id=skin.pk,
             )
 
+            ActivityLog.objects.create(
+                partnership=partnership,
+                user=request.user,
+                activity_type='skin_purchase',
+                description=f'purchased {skin.name}',
+                stardust_earned=-skin.price,
+            )
+
         return Response(
             {
                 'stardust_balance': stardust.total,
@@ -212,3 +228,50 @@ class UnequipSkinView(APIView):
         ).delete()
 
         return Response(_get_loadout_response(partnership))
+
+
+class ActivityLogView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, partnership_id):
+        partnership = get_partnership(request.user, partnership_id)
+        if not partnership:
+            return Response(
+                {'error': 'Partnership not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        logs = (
+            ActivityLog.objects
+            .filter(partnership=partnership)
+            .exclude(user=request.user)
+            .select_related('user')[:50]
+        )
+        serializer = ActivityLogSerializer(logs, many=True)
+
+        # Mark as read for the requesting user
+        ActivityLogRead.objects.update_or_create(
+            partnership=partnership,
+            user=request.user,
+            defaults={'last_viewed_at': tz.now()},
+        )
+
+        return Response(serializer.data)
+
+
+class ActivityLogUnreadCountView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, partnership_id):
+        partnership = get_partnership(request.user, partnership_id)
+        if not partnership:
+            return Response(
+                {'error': 'Partnership not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        read_record = ActivityLogRead.objects.filter(
+            partnership=partnership, user=request.user,
+        ).first()
+        qs = ActivityLog.objects.filter(partnership=partnership).exclude(user=request.user)
+        if read_record:
+            qs = qs.filter(created_at__gt=read_record.last_viewed_at)
+        return Response({'unread_count': qs.count()})

@@ -215,6 +215,16 @@ export interface PetPurchaseResponse {
   item_id: string;
 }
 
+export interface ActivityLog {
+  id: number;
+  user: number;
+  user_name: string;
+  activity_type: string;
+  description: string;
+  stardust_earned: number;
+  created_at: string;
+}
+
 export interface AuthContextType {
   user: User | null;
   isLoading: boolean;

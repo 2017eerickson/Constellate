@@ -47,7 +47,7 @@ export default function LottieEffect({ effect, onComplete, size }: LottieEffectP
   const source = LOTTIE_ASSETS[effect];
 
   return (
-    <Animated.View style={[styles.container, animatedStyle, { width: size, height: size }]} pointerEvents="none">
+    <Animated.View style={[styles.container, animatedStyle, { width: size, height: size }, effect === 'hearts' && { transform: [{ translateY: '-10%' }] }]} pointerEvents="none">
       <LottieView
         ref={lottieRef}
         source={source}
@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
-  },
+},
   lottie: {
     width: '80%',
     height: '80%',

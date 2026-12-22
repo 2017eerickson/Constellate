@@ -111,3 +111,37 @@ class StardustTransaction(models.Model):
     reason = models.CharField(max_length=50)
     reference_id = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ActivityLog(models.Model):
+    partnership = models.ForeignKey(
+        'relationship_app.Partnership',
+        on_delete=models.CASCADE,
+        related_name='activity_logs',
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+    )
+    activity_type = models.CharField(max_length=30)
+    description = models.CharField(max_length=100)
+    stardust_earned = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+
+class ActivityLogRead(models.Model):
+    partnership = models.ForeignKey(
+        'relationship_app.Partnership',
+        on_delete=models.CASCADE,
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+    )
+    last_viewed_at = models.DateTimeField()
+
+    class Meta:
+        unique_together = ('partnership', 'user')

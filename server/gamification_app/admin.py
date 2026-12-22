@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from gamification_app.models import (
+    ActivityLog,
     EquippedSkin,
     OwnedSkin,
     SkinDefinition,
@@ -32,3 +33,9 @@ class EquippedSkinAdmin(admin.ModelAdmin):
 class StardustTransactionAdmin(admin.ModelAdmin):
     list_display = ['partnership', 'amount', 'reason', 'created_at']
     list_filter = ['reason']
+
+
+@admin.register(ActivityLog)
+class ActivityLogAdmin(admin.ModelAdmin):
+    list_display = ['partnership', 'user', 'activity_type', 'description', 'stardust_earned', 'created_at']
+    list_filter = ['activity_type']

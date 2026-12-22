@@ -22,7 +22,8 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { getPartnerships } from '../services/partnerships';
-import { getMoods, setMood, sendAffection, getAffectionCooldown, getAffections, readAffection, markMoodRead, getUnreadCounts } from '../services/activities';
+import { useFocusEffect } from '@react-navigation/native';
+import { getMoods, setMood, sendAffection, getAffectionCooldown, getAffections, readAffection, markMoodRead, getUnreadCounts, getActivityLogUnreadCount } from '../services/activities';
 import { getLoadout } from '../services/shop';
 import { getPet } from '../services/pets';
 import { useAuth } from '../context/AuthContext';
@@ -69,6 +70,7 @@ type MainStackParamList = {
   Planet: { partnershipId: number };
   Journal: { partnershipId: number; partnerName: string; currentStreakCount: number; currentStardust: number };
   PetHome: { partnershipId: number };
+  ActivityHistory: { partnershipId: number };
 };
 
 const EMPTY_LOADOUT: SkinLoadout = {
@@ -107,6 +109,7 @@ export default function PlanetScreen() {
   const [petTooltipVisible, setPetTooltipVisible] = useState(false);
   const petTooltipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPetTap = useRef<number>(0);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   // Pulse animation for unseen mood glow
   const partnerPulse = useSharedValue(0);
@@ -139,6 +142,14 @@ export default function PlanetScreen() {
       if (petTooltipTimer.current) clearTimeout(petTooltipTimer.current);
     };
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      getActivityLogUnreadCount(partnershipId)
+        .then(setUnreadCount)
+        .catch(() => {});
+    }, [partnershipId]),
+  );
 
   useEffect(() => {
     getPartnerships()
@@ -328,10 +339,10 @@ export default function PlanetScreen() {
             <MaterialCommunityIcons name="star-shooting" size={moderateScale(14)} color={colors.starGlow} />
             <Text style={styles.statValue}>{partnership?.streak?.current_count ?? 0}</Text>
           </View>
-          <View style={styles.statRow}>
+          <Pressable style={styles.statRow} onPress={() => navigation.navigate('ActivityHistory', { partnershipId })}>
             <MaterialCommunityIcons name="satellite-variant" size={moderateScale(14)} color={colors.starGlow} />
-            <Text style={styles.statValue}>0</Text>
-          </View>
+            <Text style={styles.statValue}>{unreadCount}</Text>
+          </Pressable>
         </View>
 
         <View style={styles.titleCenter}>

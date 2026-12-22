@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from gamification_app.models import SkinDefinition, SkinSlot
+from gamification_app.models import ActivityLog, SkinDefinition, SkinSlot
 
 
 class SkinDefinitionSerializer(serializers.ModelSerializer):
@@ -32,4 +32,15 @@ class LoadoutSkinSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'slot', 'slug', 'name', 'description',
             'price', 'visual_config', 'sort_order',
+        ]
+
+
+class ActivityLogSerializer(serializers.ModelSerializer):
+    user_name = serializers.CharField(source='user.first_name', read_only=True)
+
+    class Meta:
+        model = ActivityLog
+        fields = [
+            'id', 'user', 'user_name', 'activity_type',
+            'description', 'stardust_earned', 'created_at',
         ]

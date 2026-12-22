@@ -8,7 +8,7 @@ from connection_activities_app.models import AffectionSending, MoodSetting
 from connection_activities_app.serializers import MoodSettingSerializer
 from connection_activities_app.views.streak_helpers import record_streak_activity
 from connection_activities_app.views.utils import get_partnership
-from gamification_app.models import Stardust
+from gamification_app.models import ActivityLog, Stardust
 from relationship_app.models import Partnership
 
 
@@ -98,6 +98,14 @@ class SetMoodView(APIView):
         stardust, _ = Stardust.objects.get_or_create(partnership=partnership)
         stardust.total += MOOD_STARDUST_REWARD
         stardust.save()
+
+        ActivityLog.objects.create(
+            partnership=partnership,
+            user=request.user,
+            activity_type='mood',
+            description=f'set mood to {serializer.validated_data["mood"]}',
+            stardust_earned=MOOD_STARDUST_REWARD,
+        )
 
         streak = record_streak_activity(request.user, partnership)
 
