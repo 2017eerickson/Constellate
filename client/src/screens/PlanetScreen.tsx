@@ -148,6 +148,12 @@ export default function PlanetScreen() {
       getActivityLogUnreadCount(partnershipId)
         .then(setUnreadCount)
         .catch(() => {});
+      getPartnerships()
+        .then((ps) => {
+          const found = ps.find((p) => p.id === partnershipId);
+          if (found) setPartnership(found);
+        })
+        .catch(() => {});
     }, [partnershipId]),
   );
 
